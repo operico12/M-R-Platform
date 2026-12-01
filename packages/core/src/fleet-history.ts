@@ -140,12 +140,15 @@ export const fmtHrs = (h: number) => `${h.toFixed(2)} Hrs`;
 
 export const HISTORY_CSV_HEAD = ['Unit ID', 'Model', 'Location', 'Secondary status', 'Start', 'Actual out', 'Duration (h)', 'Stop state'];
 
+/** A cell that starts with = + - @ is read as a formula by spreadsheets. Free text (field locations, codes) is typed by people, so mark it as text. */
+const safeCell = (c: string) => (/^[=+\-@\t\r]/.test(c) ? `'${c}` : c);
+
 /** Rows for the export: every row that matches, not only the page on screen. */
 export function historyCsv(rows: HistoryRow[], tz: string): string[][] {
   return [
     HISTORY_CSV_HEAD,
     ...rows.map((r) => [
       r.unitNumber, r.model, r.location, r.status, siteMinute(r.start, tz), r.end ? siteMinute(r.end, tz) : 'N/A', r.hours.toFixed(2), r.counted ? 'counted' : 'voided or proposed',
-    ]),
+    ].map(safeCell)),
   ];
 }

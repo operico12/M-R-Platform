@@ -124,4 +124,12 @@ describe('dates and export', () => {
     expect(csv[1]).toEqual(['102', '794 AC', 'Truck shop - Line 1', 'PM - Scheduled', '2026-10-26 06:00', 'N/A', '6.00', 'counted']);
     expect(csv[3]![4]).toBe('2026-10-25 08:00');
   });
+
+  it('marks text that a spreadsheet would run as a formula', () => {
+    // The status starts with the system name, which people type (or an import brings in).
+    const evil = fixtureFlag({ id: 'f6', unitId: 'ht1', type: 'unscheduled', start: L('2026-10-26 01:00'), end: L('2026-10-26 02:00'), system: '=HYPERLINK("http://x")' });
+    const csv = historyCsv(historyRows({ ...input, flags: [evil] }, week), TZ);
+    expect(csv[1]![3]).toBe(`'=HYPERLINK("http://x") - Unscheduled`);
+    expect(csv[1]![0]).toBe('101');
+  });
 });
