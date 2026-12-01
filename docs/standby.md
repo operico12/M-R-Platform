@@ -45,4 +45,9 @@ Dispatchers and operators can be given the Technician role if they should raise 
 - Standby is a sub-status of **Operational** (docs/status-board.md), shown in blue-grey with its own count.
 - Each standby unit's card shows its reason and how long it has been on standby.
 - Up time counts from the end of the last stop or standby.
+- **End from the board** (Ope, 1 Dec 2026: "unable to easily remove the flag"): each open standby flag in the
+  Flags column has an **End** button. One press ends it now, same as "Back in use now" on the unit sheet, with
+  the same role check (`set_standby`) and audit entry. Open wait tags on a down unit have the same button
+  (`set_waits`). The row does not open when the button is pressed. TV mode has no buttons. A wrong flag is still
+  voided with a reason from the unit sheet. **Parked** is a lifecycle status, not a flag, so it has no End button.
 - Phase 1b will fill standby from the fleet management system. Flags made in the app stay as the record of what was entered by hand.

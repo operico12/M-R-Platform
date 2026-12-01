@@ -611,3 +611,5 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .hist-sort { font-weight: 700; color: inherit; text-align: inherit; text-decoration: none; }
 .hist-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .hist-pages { display: inline-flex; gap: 10px; align-items: center; }
+.fi-end { margin-left: 8px; min-height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 12px; font-weight: 600; cursor: pointer; }
+.fi-end:hover, .fi-end:focus-visible { border-color: var(--brand); }

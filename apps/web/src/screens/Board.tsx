@@ -3,7 +3,7 @@
 // and for how long (Ope, 31 Oct 2026). Readable from 3 metres in TV mode.
 
 import {
-  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
+  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, endStandby, endWait, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
   downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
@@ -47,6 +47,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   );
   const sbLabel = (code: string) => app.standbyReasons.find((x) => x.code === code)?.label ?? code;
   const waitLabel = (code: string) => app.waitKinds.find((x) => x.code === code)?.label ?? code;
+  // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
+  const [endError, setEndError] = useState<string | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -126,7 +128,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
 
   // One table row per unit (Ope, 31 Oct 2026). The Flags column lists only what takes time from the unit,
   // one sub-row each with its hours: wait tags of the stop for a down unit; standby, parked or a proposal when up.
-  type Item = { key: string; code: string; label: string; time: string; running: boolean; cls: string };
+  const report = (res: { ok: boolean; errors?: string[] }) => setEndError(res.ok ? null : (res.errors ?? ['That could not be done.']).join(' '));
+  type Item = { key: string; code: string; label: string; time: string; running: boolean; cls: string; end?: () => void; endWhat?: string };
   const items = (r: Row): Item[] => {
     const out: Item[] = [];
     const f = r.flag;
@@ -136,10 +139,21 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         .sort((x, y) => Number(!!x.end) - Number(!!y.end) || Date.parse(x.start) - Date.parse(y.start));
       for (const w of stop) {
         const h = ((w.end ? Date.parse(w.end) : Date.parse(app.now)) - Date.parse(w.start)) / 3_600_000;
-        out.push({ key: w.id, code: w.kind, label: `${waitLabel(w.kind)}${w.note ? ` · ${w.note}` : ''}`, time: fmtHours(h), running: !w.end, cls: 'fi-wait' });
+        const canEnd = !w.end && !tv && can(app.actor, 'set_waits', r.a.fleet);
+        out.push({
+          key: w.id, code: w.kind, label: `${waitLabel(w.kind)}${w.note ? ` · ${w.note}` : ''}`, time: fmtHours(h), running: !w.end, cls: 'fi-wait',
+          ...(canEnd ? { endWhat: waitLabel(w.kind), end: () => report(app.runWaits(r.a, (c) => endWait(c, w.id, new Date().toISOString()))) } : {}),
+        });
       }
     } else {
-      if (r.standby) out.push({ key: 'sb', code: r.standby.reasonCode, label: `Standby: ${sbLabel(r.standby.reasonCode)}`, time: hrs(r.standby.start), running: true, cls: 'fi-standby' });
+      if (r.standby) {
+        const sb = r.standby;
+        const canEnd = !tv && can(app.actor, 'set_standby', r.a.fleet);
+        out.push({
+          key: 'sb', code: sb.reasonCode, label: `Standby: ${sbLabel(sb.reasonCode)}`, time: hrs(sb.start), running: true, cls: 'fi-standby',
+          ...(canEnd ? { endWhat: sbLabel(sb.reasonCode), end: () => report(app.runStandby(r.a, (c) => endStandby(c, sb.id, new Date().toISOString()))) } : {}),
+        });
+      }
       if (r.proposal) out.push({ key: 'pr', code: 'proposed', label: `Down proposed: ${r.proposal.reasonCode}`, time: hrs(r.proposal.enteredAt), running: true, cls: 'fi-warn' });
     }
     if (r.parked) out.push({ key: 'pk', code: 'parked', label: 'Parked', time: hrs(r.parkedSince), running: true, cls: 'fi-parked' });
@@ -187,6 +201,11 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
               {list.map((c) => (
                 <li key={c.key} className={`${c.cls}${c.running ? ' fi-run' : ''}`}>
                   <span className="fi-l"><FlagIcon code={c.code} size={14} /> {c.label}</span><span className="fi-t">{c.time}</span>
+                  {c.end && (
+                    <button type="button" className="fi-end" aria-label={`End ${c.endWhat} on ${r.unitNumber}`} title="End now"
+                      onClick={(e) => { e.stopPropagation(); c.end!(); }}
+                      onKeyDown={(e) => e.stopPropagation()}>End</button>
+                  )}
                 </li>
               ))}
               {f && waiting > 0 && <li className="fi-total"><span className="fi-l">Waiting, of {hrs(r.since)} down</span><span className="fi-t">{fmtHours(waiting)}</span></li>}
@@ -290,6 +309,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
               ))}
             </div>
           )}
+          {endError && <div className="errors" role="alert"><div>{endError}</div></div>}
           <div className="btable-wrap">
             <table className="btable">
               <thead>
