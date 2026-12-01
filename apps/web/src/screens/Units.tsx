@@ -57,6 +57,8 @@ export function UnitPage({ id }: { id: string }) {
   const tz = app.ds.site.timeZone;
   const a = app.ds.assets.find((x) => x.id === id);
   const [sheet, setSheet] = useState<Asset | null>(null);
+  // Stops marked in the Down flags table, to raise one RCA over them.
+  const [marked, setMarked] = useState<string[]>([]);
   if (!a) return <p>Unit not found.</p>;
   const p = { from: new Date(Date.parse(app.now) - 28 * DAY).toISOString(), to: app.now };
   const input = { flags: app.flags, smu: app.ds.smu, lifecycle: app.ds.lifecycle, rules: app.rules, now: app.now, standby: app.standby };
@@ -168,9 +170,23 @@ export function UnitPage({ id }: { id: string }) {
 
       <section>
         <h3>Down flags</h3>
+        {(() => {
+          const markable = flags.filter((f) => f.state === 'open' || f.state === 'released').slice(0, 60);
+          const mine = marked.filter((id) => markable.some((f) => f.id === id));
+          const canRca = can(app.actor, 'run_rcas');
+          return (
+            <div className="row" style={{ marginBottom: 8, alignItems: 'center' }}>
+              {canRca && mine.length
+                ? <a className="btn primary" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('rca', { kind: 'flag', unitId: a.id, flagIds: mine })}>Raise RCA for {mine.length} marked {mine.length === 1 ? 'stop' : 'stops'}</a>
+                : <button type="button" className="btn" disabled title={canRca ? 'Tick one or more stops first' : 'Reliability engineers and superintendents lead RCAs'}>Raise RCA</button>}
+              <span className="small muted">{canRca ? 'Tick stops to raise an RCA over them. ' : 'Reliability engineers and superintendents raise RCAs. '}Click a stop to see that event.</span>
+              {mine.length > 0 && <button type="button" className="linklike small" onClick={() => setMarked([])}>Clear marks</button>}
+            </div>
+          );
+        })()}
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Type</th><th>Reason / system</th><th>Start</th><th>End</th><th className="num">Down</th><th className="num">In repair</th><th className="num">Waiting</th><th className="num">To 1st wrench</th><th>Work order</th><th>State</th></tr></thead>
+            <thead><tr><th style={{ width: 36 }}><span className="sr-only">Mark</span></th><th>Type</th><th>Reason / system</th><th>Start</th><th>End</th><th className="num">Down</th><th className="num">In repair</th><th className="num">Waiting</th><th className="num">To 1st wrench</th><th>Work order</th><th>State</th></tr></thead>
             <tbody>
               {flags.slice(0, 60).map((f) => {
                 const all = { from: f.start, to: f.end ?? app.now };
@@ -180,7 +196,16 @@ export function UnitPage({ id }: { id: string }) {
                 const ev = events.find((e) => e.flags[0]!.id === f.id);
                 const ttfw = ev ? timeToFirstWrench(ev) : null;
                 return (
-                  <tr key={f.id} style={f.state === 'voided' ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}>
+                  <tr key={f.id} className="row-link" tabIndex={0} aria-label={`Open the ${f.reasonCode} stop of ${siteTime(f.start, tz, true)}`}
+                    style={{ cursor: 'pointer', ...(f.state === 'voided' ? { opacity: 0.5, textDecoration: 'line-through' } : {}) }}
+                    onClick={() => { window.location.hash = `#/event/${f.id}`; }}
+                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); window.location.hash = `#/event/${f.id}`; } }}>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {(f.state === 'open' || f.state === 'released') && (
+                        <input type="checkbox" aria-label={`Mark the ${f.reasonCode} stop of ${siteTime(f.start, tz, true)} for an RCA`} checked={marked.includes(f.id)}
+                          onChange={(e) => setMarked(e.target.checked ? [...marked, f.id] : marked.filter((x) => x !== f.id))} />
+                      )}
+                    </td>
                     <td><span className={`status ${f.type === 'scheduled' ? 'sched' : 'down'}`}>{f.type === 'scheduled' ? '▲' : '■'}</span> {f.linkKind === 'type_switch' ? '↳ ' : ''}{f.type}</td>
                     <td>{f.release?.system ?? f.reasonCode}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
                     <td>{siteTime(f.start, tz, true)}</td>

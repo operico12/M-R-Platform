@@ -62,15 +62,24 @@ const entry = (ctx: { now: Iso; actor: Actor }, action: string, entity: 'unit_no
 
 // ---------- notes ----------
 
-export function addNote(ctx: UnitContext, notes: UnitNote[], input: { kind: NoteKind; text: string }): Res<UnitNote> {
+/**
+ * A note goes on the stop named by `flagId` (an event page: the stop can be a past one), else on the unit's open stop,
+ * else on the unit alone. A stop that is not this unit's, or was voided or never confirmed, is refused.
+ */
+export function addNote(ctx: UnitContext, notes: UnitNote[], input: { kind: NoteKind; text: string; flagId?: string }): Res<UnitNote> {
   if (!can(ctx.actor, 'add_notes')) return fail('Your role cannot add notes.');
   const text = input.text.trim();
   const e: string[] = [];
   if (!NOTE_KINDS.includes(input.kind)) e.push('Choose repair note or comment.');
   if (!text) e.push('Write the note.');
   if (text.length > NOTE_MAX) e.push(`A note is up to ${NOTE_MAX} characters.`);
+  let f = openFlag(ctx);
+  if (input.flagId) {
+    f = ctx.unitFlags.find((x) => x.id === input.flagId);
+    if (!f) e.push('That stop is not on this unit.');
+    else if (f.state !== 'open' && f.state !== 'released') e.push('Notes go on a stop that is open or released.');
+  }
   if (e.length) return fail(...e);
-  const f = openFlag(ctx);
   const n: UnitNote = {
     id: ctx.newId(), tenantId: ctx.asset.tenantId, siteId: ctx.asset.siteId, unitId: ctx.asset.id,
     ...(f ? { downFlagId: f.id } : {}), kind: input.kind, text, by: ctx.actor.userId, at: ctx.now,

@@ -3,7 +3,7 @@
 
 import {
   NOTE_KIND_LABELS, STAGE_LABELS, addNote, assignTechnician, assignable, assignmentHours, clearInvestigation, currentStage, lineName,
-  markInvestigation, notesFor, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
+  historyOfStop, markInvestigation, notesFor, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
   type Asset, type DownFlag, type HistoryItem, type LocationInterval, type NoteKind, type RepairDetails,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
@@ -184,32 +184,33 @@ export function InvestigationCard({ a, f }: { a: Asset; f: DownFlag }) {
 }
 
 /** Repair notes and comments: add one, read them newest first, void your own. */
-export function NotesCard({ a }: { a: Asset }) {
+/** Notes on a unit; with `f`, the notes of that one stop (technician progress, new findings), new notes go on it. */
+export function NotesCard({ a, f }: { a: Asset; f?: DownFlag }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
-  const list = notesFor(app.notes, a.id);
-  const may = can(app.actor, 'add_notes');
+  const list = notesFor(app.notes, a.id).filter((n) => !f || n.downFlagId === f.id);
+  const may = can(app.actor, 'add_notes') && (!f || f.state === 'open' || f.state === 'released');
   const [kind, setKind] = useState<NoteKind>('repair');
   const [text, setText] = useState('');
   const [err, setErr] = useState<string[] | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [why, setWhy] = useState('');
-  const add = () => { const r = app.runNotes(a, (ctx, notes) => addNote(ctx, notes, { kind, text })); if (r.ok) { setText(''); setErr(null); } else setErr(r.errors); };
+  const add = () => { const r = app.runNotes(a, (ctx, notes) => addNote(ctx, notes, { kind, text, flagId: f?.id })); if (r.ok) { setText(''); setErr(null); } else setErr(r.errors); };
   const doVoid = (id: string) => { const r = app.runNotes(a, (ctx, notes) => voidNote(ctx, notes, id, why)); if (r.ok) { setVoiding(null); setWhy(''); setErr(null); } else setErr(r.errors); };
   return (
     <section className="card us-notes">
-      <h3>Notes</h3>
+      <h3>{f ? 'Event notes' : 'Notes'}</h3>
       {may ? (
         <div className="stack">
           <div className="row" role="radiogroup" aria-label="Kind of note">
             {(['repair', 'comment'] as NoteKind[]).map((k) => <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{NOTE_KIND_LABELS[k]}</button>)}
           </div>
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={kind === 'repair' ? 'What was found or done' : 'Anything the next person should know'} aria-label="Note" />
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={kind === 'repair' ? (f ? 'Progress on the work, or a new finding' : 'What was found or done') : 'Anything the next person should know'} aria-label="Note" />
           <div><button className="btn primary" disabled={!text.trim()} onClick={add}>Add note</button></div>
         </div>
       ) : <p className="small muted">Technicians, supervisors, reliability engineers and superintendents add notes.</p>}
       <Errors e={err} />
-      {list.length === 0 ? <p className="small muted">No notes yet.</p> : (
+      {list.length === 0 ? <p className="small muted">{f ? 'No notes on this event yet.' : 'No notes yet.'}</p> : (
         <ul className="us-notelist">
           {list.map((n) => (
             <li key={n.id} className={n.voidedAt ? 'us-voided' : ''}>
@@ -237,13 +238,14 @@ function placeOf(l: LocationInterval | undefined, lines: { id: string }[]): stri
 }
 
 /** Everything that happened to the unit, newest first. */
-export function HistoryCard({ a }: { a: Asset }) {
+export function HistoryCard({ a, f }: { a: Asset; f?: DownFlag }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const [all, setAll] = useState(false);
-  const items = useMemo(() => unitHistory({
-    unitId: a.id, flags: app.flags, standby: app.standby, waits: app.waits, assignments: app.assignments, notes: app.notes, lifecycle: app.ds.lifecycle, now: app.now,
-  }), [a.id, app.flags, app.standby, app.waits, app.assignments, app.notes, app.ds.lifecycle, app.now]);
+  const allItems = useMemo(() => unitHistory({
+    unitId: a.id, flags: app.flags, standby: app.standby, waits: app.waits, assignments: app.assignments, notes: app.notes, lifecycle: app.ds.lifecycle, actions: app.actions, rcas: app.rcas, now: app.now,
+  }), [a.id, app.flags, app.standby, app.waits, app.assignments, app.notes, app.ds.lifecycle, app.actions, app.rcas, app.now]);
+  const items = f ? historyOfStop(allItems, f, app.now) : allItems;
   const [only, setOnly] = useState<'all' | 'stops' | 'notes' | 'standby'>('all');
   const group = (k: HistoryItem['kind']) => (k === 'note' ? 'notes' : k === 'standby' || k === 'standby_end' || k === 'parked' || k === 'parked_end' ? 'standby' : 'stops');
   const picked = only === 'all' ? items : items.filter((h) => group(h.kind) === only);
@@ -253,12 +255,12 @@ export function HistoryCard({ a }: { a: Asset }) {
   const who = (id?: string) => (!id ? '' : id === app.actor.userId ? 'You' : app.userName(id));
   const say = (h: HistoryItem): { icon: string; text: string; tone: string } => {
     switch (h.kind) {
-      case 'down': return { icon: h.code ?? 'unscheduled', text: `${h.code === 'scheduled' ? 'Scheduled down' : 'Down'}: ${h.text}`, tone: h.code === 'scheduled' ? 'sched' : 'down' };
+      case 'down': return { icon: h.code ?? 'unscheduled', text: `Marked down${h.code === 'scheduled' ? ' (scheduled)' : ''}: ${h.text}`, tone: h.code === 'scheduled' ? 'sched' : 'down' };
       case 'proposed': return { icon: 'proposed', text: `Down proposed: ${h.text}`, tone: 'warn' };
       case 'stage': return { icon: h.code ?? 'no_stage', text: `Stage: ${STAGE_LABELS[h.code as keyof typeof STAGE_LABELS] ?? h.code}`, tone: 'info' };
       case 'move': return { icon: h.location?.kind ?? 'field', text: `Moved to ${placeOf(h.location, app.ds.shopLines)}`, tone: 'info' };
       case 'eta': return { icon: 'eta', text: `ETA set: ${h.text ? siteTime(h.text, tz, true) : ''}`, tone: 'info' };
-      case 'release': return { icon: 'in_use', text: `Released, up again after ${fmtHours(h.hours)} down`, tone: 'run' };
+      case 'release': return { icon: 'in_use', text: `Marked operational, up again after ${fmtHours(h.hours)} down`, tone: 'run' };
       case 'void': return { icon: 'alert', text: `Stop voided${h.text ? `: ${h.text}` : ''}`, tone: 'muted' };
       case 'investigate': return { icon: 'alert', text: `Marked for investigation: ${h.text}`, tone: 'warn' };
       case 'investigate_clear': return { icon: 'alert', text: `Investigation mark cleared: ${h.text}`, tone: 'muted' };
@@ -270,13 +272,15 @@ export function HistoryCard({ a }: { a: Asset }) {
       case 'wait_end': return { icon: h.code ?? 'OTHER', text: `${wait(h.code)} wait ended (${fmtHours(h.hours)})`, tone: 'muted' };
       case 'assign': return { icon: 'LABOUR', text: `Assigned: ${app.userName(h.code ?? '')}`, tone: 'info' };
       case 'unassign': return { icon: 'LABOUR', text: `${app.userName(h.code ?? '')} off the unit (${fmtHours(h.hours)})`, tone: 'muted' };
+      case 'action': return { icon: 'TOOLS', text: `Action raised: ${h.text}`, tone: 'info' };
+      case 'rca': return { icon: 'alert', text: `RCA started: ${h.text}`, tone: 'warn' };
       case 'note': return { icon: h.code === 'repair' ? 'TOOLS' : 'OTHER', text: `${NOTE_KIND_LABELS[h.code as NoteKind] ?? 'Note'}: ${h.text}`, tone: 'note' };
       default: return { icon: 'OTHER', text: h.kind, tone: 'info' };
     }
   };
   return (
     <section className="card">
-      <h3>History</h3>
+      <h3>{f ? 'Event history' : 'History'}</h3>
       <div className="chips" role="radiogroup" aria-label="Show" style={{ marginBottom: 8 }}>
         {([['all', 'All'], ['stops', 'Stops and repairs'], ['notes', 'Notes'], ['standby', 'Standby and parked']] as const).map(([k, l]) => (
           <button key={k} type="button" className="chip" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>

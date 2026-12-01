@@ -316,6 +316,18 @@ export interface Rca {
   cancelReason?: string;
 }
 
+/**
+ * Flag ids from the "flag" part of a new-RCA link: one id or several separated by commas. Only ids of the
+ * unit's own stops are kept (so a pasted link cannot attach another unit's stops), no repeats, in link order.
+ */
+export function rcaFlagIds(param: string | null | undefined, unitId: string | undefined, flags: { id: string; unitId: string }[]): string[] {
+  const out: string[] = [];
+  for (const id of (param ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    if (!out.includes(id) && flags.some((f) => f.id === id && f.unitId === unitId)) out.push(id);
+  }
+  return out;
+}
+
 export const emptyFishbone = (): Record<FishboneCategory, string[]> => ({ people: [], machine: [], method: [], material: [], measurement: [], environment: [] });
 
 export interface RcaInput {

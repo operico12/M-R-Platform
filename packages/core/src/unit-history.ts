@@ -6,18 +6,21 @@ import type { AssetLifecycleInterval, DownFlag, Iso, LocationInterval, Stage } f
 import type { StandbyFlag } from './standby.js';
 import type { WaitTag } from './waits.js';
 import type { Assignment, UnitNote } from './unit-notes.js';
+import type { ImprovementAction, Rca } from './improve.js';
 
 export type HistoryKind =
   | 'down' | 'proposed' | 'stage' | 'move' | 'eta' | 'details' | 'release' | 'void'
   | 'investigate' | 'investigate_clear'
   | 'standby' | 'standby_end' | 'parked' | 'parked_end'
-  | 'wait' | 'wait_end' | 'assign' | 'unassign' | 'note';
+  | 'wait' | 'wait_end' | 'assign' | 'unassign' | 'note' | 'action' | 'rca';
 
 export interface HistoryItem {
   at: Iso;
   kind: HistoryKind;
   /** The stop it belongs to, if any. */
   flagId?: string;
+  /** Every stop it covers, when more than one (an RCA over several stops). */
+  flagIds?: string[];
   by?: string;
   /** Short code: flag type, stage, wait kind, standby reason, note kind or a person's id. */
   code?: string;
@@ -38,6 +41,9 @@ export interface HistoryInput {
   assignments?: Assignment[];
   notes?: UnitNote[];
   lifecycle?: AssetLifecycleInterval[];
+  /** Actions and RCAs raised for this unit or its stops. */
+  actions?: ImprovementAction[];
+  rcas?: Rca[];
   now: Iso;
 }
 
@@ -83,12 +89,31 @@ export function unitHistory(h: HistoryInput): HistoryItem[] {
   for (const n of (h.notes ?? []).filter((x) => x.unitId === h.unitId)) {
     push({ at: n.at, kind: 'note', flagId: n.downFlagId, by: n.by, code: n.kind, text: n.text, voided: !!n.voidedAt, refId: n.id });
   }
+  for (const a of (h.actions ?? []).filter((x) => x.source.unitId === h.unitId)) {
+    push({ at: a.createdAt, kind: 'action', flagId: a.source.flagId, by: a.createdBy, text: a.title, refId: a.id });
+  }
+  const unitFlagIds = new Set(h.flags.filter((x) => x.unitId === h.unitId).map((x) => x.id));
+  for (const r of (h.rcas ?? []).filter((x) => x.source.unitId === h.unitId || x.flagIds.some((id) => unitFlagIds.has(id)))) {
+    const ids = r.flagIds.length ? r.flagIds : r.source.flagId ? [r.source.flagId] : [];
+    push({ at: r.createdAt, kind: 'rca', flagId: ids[0], flagIds: ids, by: r.createdBy, text: r.title, refId: r.id });
+  }
   // Newest first; at the same time, the later step of a stop comes first (release before its last stage).
-  const order: HistoryKind[] = ['release', 'void', 'unassign', 'wait_end', 'standby_end', 'parked_end', 'note', 'investigate_clear', 'investigate', 'details', 'eta', 'assign', 'wait', 'move', 'stage', 'standby', 'parked', 'down', 'proposed'];
+  const order: HistoryKind[] = ['release', 'void', 'unassign', 'wait_end', 'standby_end', 'parked_end', 'rca', 'action', 'note', 'investigate_clear', 'investigate', 'details', 'eta', 'assign', 'wait', 'move', 'stage', 'standby', 'parked', 'down', 'proposed'];
   return out.sort((a, b) => ms(b.at) - ms(a.at) || order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
 /** A unit's notes, newest first. */
 export function notesFor(notes: UnitNote[], unitId: string): UnitNote[] {
   return notes.filter((n) => n.unitId === unitId).sort((a, b) => ms(b.at) - ms(a.at));
+}
+
+/**
+ * The history of one stop: its own steps, anything raised over it (an RCA can cover several stops), and the other
+ * things done on the machine while the stop lasted (standby, parked, ...) — "everything done on the machine".
+ * A stop that is still open runs to `now`.
+ */
+export function historyOfStop(items: HistoryItem[], flag: Pick<DownFlag, 'id' | 'start' | 'end'>, now: Iso = new Date().toISOString()): HistoryItem[] {
+  const from = ms(flag.start);
+  const to = ms(flag.end ?? now);
+  return items.filter((i) => i.flagId === flag.id || i.flagIds?.includes(flag.id) || (!i.flagId && !i.flagIds && ms(i.at) >= from && ms(i.at) <= to));
 }

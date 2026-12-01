@@ -20,6 +20,7 @@ import { Projects } from './screens/Projects';
 import { RcaScreen } from './screens/Rca';
 import { Performance } from './screens/Performance';
 import { ShopLines } from './screens/ShopLines';
+import { EventPage } from './screens/Event';
 import { History } from './screens/History';
 import { UnitList, UnitPage } from './screens/Units';
 import { Work } from './screens/Work';
@@ -75,6 +76,7 @@ function Shell() {
     case 'units': page = <UnitList />; break;
     case 'unit': page = <UnitPage id={arg ?? ''} />; break;
     case 'history': page = <History />; break;
+    case 'event': page = <EventPage id={arg ?? ''} />; break;
     case 'performance': page = <Performance />; break;
     case 'analysis': page = <Analysis query={query} />; break;
     case 'explore': page = <Explorer query={query} />; break;
