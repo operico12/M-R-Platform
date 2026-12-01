@@ -1,0 +1,48 @@
+# Asset history
+
+Ope, 1 Dec 2026: add a history section as a table of past stops: unit, model, location, secondary status,
+start date, actual out date, duration, with search, a date range, sorting, paging and an export.
+(The reference was a screenshot from another system. Only the layout is followed; the data here is the app's own.)
+
+Code: `packages/core/src/fleet-history.ts`, tested in `test/fleet-history.test.ts`.
+Screen: `apps/web/src/screens/History.tsx` (`#/history`, Assets group in the menu).
+
+## What a row is
+
+One row per **place the unit sat** during a stop (a location interval), not one per stop. A unit that was
+down in the field and then towed to Line 3 gives two rows. This is why the same unit can appear twice with
+the same status.
+
+| Column | Where it comes from |
+| --- | --- |
+| Unit ID, Model | The asset |
+| Location | The location interval: "Truck shop - Line 3", "Down in field - Pit 2", Towing, Shop yard, In place |
+| Secondary status | The repair system (or the reason code) and the flag type, e.g. "Hydraulics - Unscheduled" |
+| Start date | When the unit arrived at that place, as a day in the **site** time zone |
+| Actual out date | When it left that place, or N/A while it is still there |
+| Duration | Out minus start, in hours to 2 decimals. An open row runs to now |
+
+Durations are calculated, never typed (rule 4). A stop with no location steps shows as one row with
+location "—". Gaps inside a reopened stop are not taken out of a row's duration; the Down flags table on
+the unit screen is where reopen gaps are counted (D6).
+
+## What is listed
+
+- Rows that **overlap** the chosen range. The default range is the last 7 days. A row that ends exactly when
+  the range starts, or starts exactly when it ends, is not included.
+- Open and released stops. Voided, proposed and process-delay stops are left out unless "Include voided and
+  proposed" is ticked; they then show struck through and are marked in the export. Nothing is deleted (rule 5).
+- Search needs every typed word to appear in the unit, model, location or status.
+- Sorting: click a column. Unit IDs sort with numbers inside the text in order (6190 before 6228). A row that
+  has not ended counts as the latest end. The default is newest start first.
+- Paging: 10, 25, 50 or 100 rows. A page past the end moves back to the last page.
+
+## Export
+
+"Export history" downloads a CSV of **every row that matches**, not only the page on screen. Dates in the
+export include the time, in site time. It is a read-only copy; nothing is written back anywhere.
+
+## Not here yet
+
+- Column filters (the other system has a filter on each header). Search and the date range cover it for now.
+- Standby, wait and parked time. Those are on each unit's History card on the unit screen.
