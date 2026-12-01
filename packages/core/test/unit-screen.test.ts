@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { changeStage, clearInvestigation, flagDown, markInvestigation, release, setRepairDetails, voidFlag } from '../src/flags.js';
 import { addNote, assignTechnician, assignable, assignmentHours, settleAssignments, unassignTechnician, voidNote, type Assignment, type UnitContext, type UnitNote } from '../src/unit-notes.js';
-import { unitHistory } from '../src/unit-history.js';
+import { historyOfStop, unitHistory } from '../src/unit-history.js';
+import { rcaFlagIds, type ImprovementAction, type Rca } from '../src/improve.js';
+import { pageForRoute } from '../src/menu.js';
 import type { Role } from '../src/types.js';
 import { L, Store, actor, truck } from './helpers.js';
 
@@ -149,5 +151,71 @@ describe('history', () => {
     expect(h.map((x) => x.kind)).toEqual(['standby_end', 'standby', 'release', 'unassign', 'note', 'stage', 'assign', 'investigate', 'down']);
     expect(h.find((x) => x.kind === 'release')!.hours).toBe(3);
     expect(h.find((x) => x.kind === 'unassign')!.hours).toBe(2);
+  });
+});
+
+describe('events: notes, history and RCAs per stop', () => {
+  const s0 = down();
+  const f0 = s0.open;
+  const after = L('2026-10-26 12:00');
+  const rel = () => {
+    const s = down();
+    s.apply(changeStage(s.ctx(L('2026-10-26 09:00')), s.open, { stage: 'in_repair', at: L('2026-10-26 09:00') }));
+    s.apply(release(s.ctx(L('2026-10-26 10:00')), s.open, { details: { system: 'Hydraulics', component: 'Hose', failureModes: ['Hose burst'], repairSummary: 'Replaced hose', workOrder: 'WO-1' } }));
+    return s;
+  };
+
+  it('puts a note on a past stop when asked, and on the open stop otherwise', () => {
+    const s = rel();
+    const flag = s.flags[0]!;
+    const r = addNote(uctx(s, after), [], { kind: 'repair', text: 'Hose replaced, tested at pressure', flagId: flag.id });
+    expect(r.ok && r.records[0]!.downFlagId).toBe(flag.id);
+    // no flagId and no open stop: the note stays on the unit alone
+    const r2 = addNote(uctx(s, after), [], { kind: 'comment', text: 'Washed' });
+    expect(r2.ok && r2.records[0]!.downFlagId).toBeUndefined();
+  });
+
+  it('refuses a stop that is not this unit’s, or that was voided', () => {
+    const s = rel();
+    expect(addNote(uctx(s, after), [], { kind: 'repair', text: 'x', flagId: 'nope' })).toEqual({ ok: false, errors: ['That stop is not on this unit.'] });
+    const voided = { ...s.flags[0]!, state: 'voided' as const };
+    const bad = addNote({ ...uctx(s, after), unitFlags: [voided] }, [], { kind: 'repair', text: 'x', flagId: voided.id });
+    expect(bad).toEqual({ ok: false, errors: ['Notes go on a stop that is open or released.'] });
+  });
+
+  it('lists actions and RCAs in the history, and one RCA under every stop it covers', () => {
+    const s = rel();
+    const flag = s.flags[0]!;
+    const act = { id: 'a1', title: 'Change hose spec', source: { kind: 'flag', unitId: T.id, flagId: flag.id, label: 'x' }, createdBy: 'u', createdAt: L('2026-10-26 11:00') } as ImprovementAction;
+    const other = { ...act, id: 'a2', title: 'Other unit', source: { kind: 'unit', unitId: 'other', label: 'x' } } as ImprovementAction;
+    const rca = { id: 'r1', title: 'Hose bursts', source: { kind: 'flag', unitId: T.id, label: 'x' }, flagIds: [flag.id, 'f-other'], createdBy: 'u', createdAt: L('2026-10-26 11:30') } as Rca;
+    const items = unitHistory({ unitId: T.id, flags: s.flags, actions: [act, other], rcas: [rca], now: after });
+    expect(items.map((i) => i.kind).slice(0, 3)).toEqual(['rca', 'action', 'release']);
+    expect(items.some((i) => i.text === 'Other unit')).toBe(false);
+    expect(historyOfStop(items, flag).map((i) => i.kind)).toEqual(expect.arrayContaining(['down', 'release', 'action', 'rca']));
+    expect(historyOfStop(items, { ...flag, id: 'f-other', start: L('2020-01-01 00:00'), end: L('2020-01-02 00:00') }, after).map((i) => i.kind)).toEqual(['rca']);
+  });
+
+  it('adds what else was done on the machine while the stop lasted (standby, parked), and nothing outside it', () => {
+    const s = rel();
+    const flag = s.flags[0]!;
+    const sb = (id: string, start: string, end: string) => ({ id, tenantId: 't1', siteId: 's1', unitId: T.id, reasonCode: 'break', kind: 'standby', start, end, state: 'ended', setBy: 'u', enteredAt: start }) as never;
+    const items = unitHistory({ unitId: T.id, flags: s.flags, standby: [sb('s1', L('2026-10-26 08:30'), L('2026-10-26 08:45')), sb('s2', L('2026-10-20 08:30'), L('2026-10-20 08:45'))], now: after });
+    const kinds = historyOfStop(items, flag, after).map((i) => `${i.kind}:${i.refId}`);
+    expect(kinds).toContain('standby:s1');
+    expect(kinds).not.toContain('standby:s2');
+  });
+
+  it('keeps only the unit’s own stops from a new-RCA link', () => {
+    const flags = [{ id: 'a', unitId: 'u1' }, { id: 'b', unitId: 'u1' }, { id: 'c', unitId: 'u2' }];
+    expect(rcaFlagIds('a,b', 'u1', flags)).toEqual(['a', 'b']);
+    expect(rcaFlagIds('b, a,a,c,zzz,', 'u1', flags)).toEqual(['b', 'a']);
+    expect(rcaFlagIds(null, 'u1', flags)).toEqual([]);
+    expect(rcaFlagIds('a', undefined, flags)).toEqual([]);
+  });
+
+  it('opens an event under Units in the menu', () => {
+    expect(pageForRoute('#/event/abc')?.label).toBe('Units');
+    expect(f0.id).toBeTruthy();
   });
 });

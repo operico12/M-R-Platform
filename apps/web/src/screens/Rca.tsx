@@ -3,7 +3,7 @@
 // closed with a root cause or cancelled with a reason, and can be reopened.
 
 import {
-  EMPTY_FILTER, FISHBONE, analyse, can, cancelRca, closeRca, editRca, filterFromQuery, filterToQuery, flagSystem, rcaActions, reopenRca, startRca,
+  EMPTY_FILTER, FISHBONE, analyse, can, cancelRca, closeRca, editRca, filterFromQuery, filterToQuery, flagSystem, rcaActions, rcaFlagIds, reopenRca, startRca,
   ACTION_STATUS_LABELS, rcaTimeline, type ActionSource, type FishboneCategory, type Rca,
 } from '@mr/core';
 import { DraftBox } from '../components/DraftBox';
@@ -64,7 +64,7 @@ function sourceFrom(query: string, app: ReturnType<typeof useApp>): ActionSource
   const q = new URLSearchParams(query);
   const kind = q.get('src');
   const unit = app.ds.assets.find((a) => a.id === q.get('unit'));
-  if ((kind === 'unit' || kind === 'flag') && unit) return { kind, unitId: unit.id, flagId: q.get('flag') ?? undefined, query: filterToQuery({ ...EMPTY_FILTER, units: [unit.id], range: { preset: '90d' } }), label: unit.unitNumber };
+  if ((kind === 'unit' || kind === 'flag') && unit) return { kind, unitId: unit.id, flagId: rcaFlagIds(q.get('flag'), unit.id, app.flags)[0], query: filterToQuery({ ...EMPTY_FILTER, units: [unit.id], range: { preset: '90d' } }), label: unit.unitNumber };
   if (kind === 'analysis') { const s = q.get('q') ?? ''; return { kind, query: s, label: describeQuery(s, app.ds) }; }
   return { kind: 'manual', label: 'Manual' };
 }
@@ -78,9 +78,9 @@ function NewRca({ query }: { query: string }) {
   const [lead, setLead] = useState(leads.some((u) => u.id === app.actor.userId) ? app.actor.userId : leads[0]?.id ?? '');
   const [errors, setErrors] = useState<string[] | null>(null);
   if (!can(app.actor, 'run_rcas')) return <p>Reliability engineers and superintendents lead root cause analyses. You can raise an action instead.</p>;
-  const flagIds = new URLSearchParams(query).get('flag');
+  const flagIds = rcaFlagIds(new URLSearchParams(query).get('flag'), source.unitId, app.flags);
   const save = () => {
-    const r = app.runImprove('rcas', (ctx) => startRca(ctx, app.rcas, { title, problem, source, lead, flagIds: flagIds ? [flagIds] : [] }, leads.map((u) => u.id)));
+    const r = app.runImprove('rcas', (ctx) => startRca(ctx, app.rcas, { title, problem, source, lead, flagIds }, leads.map((u) => u.id)));
     if (!r.ok) return setErrors(r.errors);
     window.location.hash = `#/rca/${(r.records.at(-1) as Rca).id}`;
   };
@@ -92,6 +92,7 @@ function NewRca({ query }: { query: string }) {
         <label className="field"><span>Problem statement: what, where, when, how big</span>
           <textarea rows={3} value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="For example: HT107 hoist hose burst three times in six weeks, 31 h down, all on the night shift" /></label>
         <label className="field"><span>Lead</span><select value={lead} onChange={(e) => setLead(e.target.value)}>{leads.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+        {flagIds.length > 0 && <p className="small">Stops under study: {flagIds.length}. {flagIds.map((id) => { const f = app.flags.find((x) => x.id === id)!; return <a key={id} href={`#/event/${id}`} style={{ marginRight: 8 }}>{f.release?.system ?? f.reasonCode}, {siteTime(f.start, app.ds.site.timeZone, true)}</a>; })}</p>}
         {source.query !== undefined && <p className="small muted">Events come from <a href={analysisHref(source.query)}>{describeQuery(source.query, app.ds)}</a>.</p>}
         <Errors list={errors} />
         <div className="row"><button className="btn primary" onClick={save}>Start RCA</button><a className="btn" style={linkBtn} href="#/rca">Cancel</a></div>

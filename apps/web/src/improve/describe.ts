@@ -26,11 +26,12 @@ export function describeQuery(query: string, ds: Dataset): string {
 export const analysisHref = (query?: string) => `#/analysis${query ? `?${query}` : ''}`;
 
 /** Query string for the "new action" and "new RCA" forms. */
-export function newHref(kind: 'actions' | 'rca' | 'projects', src: { kind: string; query?: string; unitId?: string; flagId?: string; rcaId?: string }): string {
+export function newHref(kind: 'actions' | 'rca' | 'projects', src: { kind: string; query?: string; unitId?: string; flagId?: string; flagIds?: string[]; rcaId?: string }): string {
   const q = new URLSearchParams({ src: src.kind });
   if (src.query !== undefined) q.set('q', src.query);
   if (src.unitId) q.set('unit', src.unitId);
-  if (src.flagId) q.set('flag', src.flagId);
+  if (src.flagIds?.length) q.set('flag', src.flagIds.join(','));
+  else if (src.flagId) q.set('flag', src.flagId);
   if (src.rcaId) q.set('rca', src.rcaId);
   return `#/${kind}/new?${q.toString()}`;
 }

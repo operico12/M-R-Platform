@@ -56,7 +56,7 @@ export const menuPage = (href: string) => byHref.get(href);
 /** The menu page a route belongs to: `unit/T-101` is under Units, `console/access` under Console. */
 export function pageForRoute(hash: string): MenuPage | undefined {
   const path = hash.replace(/^#\//, '').split(/[/?]/)[0] ?? '';
-  if (path === 'unit') return byHref.get('#/units');
+  if (path === 'unit' || path === 'event') return byHref.get('#/units');
   if (path === 'rules') return byHref.get('#/console');
   return byHref.get(`#/${path}`) ?? (path === '' ? byHref.get('#/board') : undefined);
 }
