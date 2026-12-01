@@ -604,3 +604,10 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .uh-down { --c: var(--down); } .uh-sched { --c: var(--sched); } .uh-run { --c: var(--run); } .uh-standby { --c: var(--standby); }
 .uh-warn { --c: var(--sched); } .uh-info { --c: var(--brand); } .uh-muted { --c: var(--border); } .uh-note { --c: var(--text-2); }
 @media (max-width: 520px) { .us-history li { grid-template-columns: 20px minmax(0, 1fr); } .uh-time { grid-column: 1 / -1; } }
+.hist-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.hist-search { flex: 1 1 260px; }
+.hist-search input { width: 100%; box-sizing: border-box; }
+.hist-check { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.hist-sort { font-weight: 700; color: inherit; text-align: inherit; text-decoration: none; }
+.hist-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.hist-pages { display: inline-flex; gap: 10px; align-items: center; }
