@@ -3,7 +3,7 @@
 // and for how long (Ope, 31 Oct 2026). Readable from 3 metres in TV mode.
 
 import {
-  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
+  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, canPropose, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
   downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
@@ -51,7 +51,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
   // Clicking a unit opens its flag sheet (Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want"); the unit page is a link in it.
-  const [sheet, setSheet] = useState<Asset | null>(null);
+  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' } | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -115,7 +115,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     .map(([k, n]) => ({ key: k, sub: k.slice(g.length + 1) as BoardSub, n }))
     .sort((x, y) => y.n - x.n || BOARD_SUB_LABELS[x.sub].localeCompare(BOARD_SUB_LABELS[y.sub]));
   // A click opens the unit's own screen (docs/unit-screen.md); flag down and updates are there.
-  const pick = (a: Asset) => { if (!tv) setSheet(a); };
+  const pick = (a: Asset, initial?: 'down' | 'flag') => { if (!tv) setSheet({ asset: a, initial }); };
   const hrs = (iso?: string | null) => (iso ? fmtHours(hoursSince(iso, app.now)) : '');
   const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : '');
   const groups = GROUPS;
@@ -221,6 +221,18 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
             </ul>
           )}
         </td>
+        {!tv && (
+          <td className="bt-actions" data-label="Actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            {/* Ope, 2 Dec 2026: three buttons at the end of the row: mark down, add flag, open unit. */}
+            {!f && (can(app.actor, 'set_clear_flag', r.a.fleet) || canPropose(app.actor, 'set_clear_flag', r.a.fleet)) && (
+              <button type="button" className="btn bt-act bt-act-down" aria-label={`${can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'} ${r.unitNumber}`} onClick={() => pick(r.a, 'down')}>{can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'}</button>
+            )}
+            {(f ? can(app.actor, 'set_waits', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet)) && (
+              <button type="button" className="btn bt-act" aria-label={`Add flag on ${r.unitNumber}`} onClick={() => pick(r.a, 'flag')}>Add flag</button>
+            )}
+            <a className="btn bt-act" href={`#/unit/${r.unitId}`} aria-label={`Open unit ${r.unitNumber}`}>Open unit</a>
+          </td>
+        )}
       </tr>
     );
   };
@@ -322,7 +334,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
           <div className="btable-wrap">
             <table className="btable">
               <thead>
-                <tr><th>Unit</th><th>Status</th><th>Where</th><th>Problem</th><th>Stage</th><th>Time</th><th>ETA</th><th>Flags</th></tr>
+                <tr><th>Unit</th><th>Status</th><th>Where</th><th>Problem</th><th>Stage</th><th>Time</th><th>ETA</th><th>Flags</th>{!tv && <th>Actions</th>}</tr>
               </thead>
               <tbody>{tableRows.map(row)}</tbody>
             </table>
@@ -362,7 +374,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </p>
       )}
 
-      {sheet && <FlagSheet asset={sheet} onClose={() => setSheet(null)} />}
+      {sheet && <FlagSheet asset={sheet.asset} initial={sheet.initial} onClose={() => setSheet(null)} />}
     </div>
   );
 }

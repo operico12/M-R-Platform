@@ -16,7 +16,7 @@ tested in `test/unit-screen.test.ts`. Screen: `apps/web/src/screens/Units.tsx` (
 ## Opening it
 
 Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want, like it was before". Clicking a row on the status
-board opens the unit's **flag sheet** (the side panel). The unit page (`#/unit/<id>`) is the sheet's **Open unit page** link. On a
+board opens the unit's **flag sheet** (the side panel). The last column of each row has the buttons (Ope, 2 Dec 2026: "maybe add the three buttons here instead: mark down, add flag, open unit"): **Mark down** (operational units; opens the sheet with the down form open; "Propose down" for a technician), **Add flag** (standby flags on an operational unit, waiting flags on a down unit) and **Open unit** (the unit page). A button only shows if the role can do it. TV mode has no buttons. The unit page (`#/unit/<id>`) is the sheet's **Open unit page** link. On a
 TV board nothing opens. The End and Return to service buttons in a row do not open the sheet.
 
 ## The flag sheet: flags depend on the unit's status

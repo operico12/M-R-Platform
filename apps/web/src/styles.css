@@ -614,3 +614,8 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .fi-end { margin-left: 8px; min-height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 12px; font-weight: 600; cursor: pointer; }
 .fi-end:hover, .fi-end:focus-visible { border-color: var(--brand); }
 .row-link:hover td, .row-link:focus-visible td { background: var(--surface-2); }
+.bt-actions { white-space: nowrap; }
+.bt-act { min-height: 32px; padding: 0 10px; margin-right: 6px; font-size: 12px; display: inline-flex; align-items: center; text-decoration: none; }
+.bt-act-down { color: var(--down); border-color: var(--down); }
+.bt-act-down:hover { background: var(--down); color: #fff; }
+@media (max-width: 720px) { .bt-actions { grid-column: 1 / -1; } }
