@@ -3,13 +3,12 @@
 // and for how long (Ope, 31 Oct 2026). Readable from 3 metres in TV mode.
 
 import {
-  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, canPropose, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
+  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
   downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagIcon } from '../components/FlagIcon';
-import { FlagSheet } from '../components/FlagSheet';
 import { fmtHours, hoursSince, locationLabel, siteTime, unitStatus } from '../format';
 import { useApp } from '../store';
 
@@ -50,8 +49,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const waitLabel = (code: string) => app.waitKinds.find((x) => x.code === code)?.label ?? code;
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
-  // The flag sheet from a row's Flag button: raise standby or a down flag without opening the unit first.
-  const [sheet, setSheet] = useState<Asset | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -205,10 +202,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
           : <span className="muted small">no stops on record</span>}</td>
         <td className="bt-eta" data-label="ETA">{etaCell(f)}</td>
         <td className="bt-flags" data-label="Flags">
-          {!tv && (f ? can(app.actor, 'set_waits', r.a.fleet) || can(app.actor, 'set_clear_flag', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet) || can(app.actor, 'set_clear_flag', r.a.fleet) || canPropose(app.actor, 'set_clear_flag', r.a.fleet)) && (
-            <button type="button" className="fi-add" aria-label={f ? `Add a wait tag or update the flag on ${r.unitNumber}` : `Raise a flag on ${r.unitNumber}`}
-              onClick={(e) => { e.stopPropagation(); setSheet(r.a); }} onKeyDown={(e) => e.stopPropagation()}>{f ? '+ Wait' : '+ Flag'}</button>
-          )}
           {list.length === 0 ? <span className="muted">—</span> : (
             <ul className="fitems">
               {list.map((c) => (
@@ -366,7 +359,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </p>
       )}
 
-      {sheet && <FlagSheet asset={sheet} onClose={() => setSheet(null)} />}
     </div>
   );
 }

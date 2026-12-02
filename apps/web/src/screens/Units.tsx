@@ -8,7 +8,7 @@ import { newHref } from '../improve/describe';
 import { useApp } from '../store';
 import { UnitComponents } from './Components';
 import { UnitCondition } from './Condition';
-import { HistoryCard, InvestigationCard, NotesCard, ParkControl, RepairDetailsCard, TechniciansCard, UnitNow } from './UnitScreen';
+import { ParkControl } from './UnitScreen';
 
 const DAY = 864e5;
 
@@ -107,67 +107,17 @@ export function UnitPage({ id }: { id: string }) {
           </p>
         );
       })()}
-      <div className="us-grid">
-        <div className="stack">
-          {s.flag ? (
-            <>
-              <UnitNow a={a} f={s.flag} />
-              <RepairDetailsCard key={`d-${s.flag.id}`} a={a} f={s.flag} />
-              <TechniciansCard a={a} f={s.flag} />
-              <InvestigationCard key={`i-${s.flag.id}`} a={a} f={s.flag} />
-            </>
-          ) : last ? (
-            <>
-              <section className="card"><h3>Up</h3><p className="small">Back from <strong>{last.reasonCode}</strong> at {siteTime(last.end!, tz, true)}, after {fmtHours(flagDownHours(last, { from: last.start, to: last.end! }, app.now))} down. The details below are from that stop.</p></section>
-              <RepairDetailsCard key={`d-${last.id}`} a={a} f={last} />
-              <InvestigationCard key={`i-${last.id}`} a={a} f={last} />
-            </>
-          ) : <section className="card"><h3>Up</h3><p className="small muted">No stops recorded for this unit.</p></section>}
-        </div>
-        <div className="stack">
-          <NotesCard a={a} />
-          <HistoryCard a={a} />
-        </div>
-      </div>
-
-      <div className="trust">SMU {lastSmu ? `${lastSmu.hours.toLocaleString()} h at ${siteTime(lastSmu.at, tz, true)}` : 'no reading'}</div>
-
-      <div className="grid kpis">
-        <Kpi label="PA, 28 days" v={fmtPct(k.pa)} sub={`Fleet ${fmtPct(fleet.pa)}`} />
-        <Kpi label="Utilisation" v={fmtPct(k.utilisation)} sub={`Fleet ${fmtPct(fleet.utilisation)}`} />
-        <Kpi label="MTBF (op. h)" v={fmtNum(k.mtbf, 0)} sub={`Fleet ${fmtNum(fleet.mtbf, 0)} · ${k.failures} failures`} />
-        <Kpi label="MTTR" v={fmtHours(k.mttr)} sub={`Fleet ${fmtHours(fleet.mttr)}`} />
-        <Kpi label="Mean downtime" v={fmtHours(k.meanDowntime)} sub={`Fleet ${fmtHours(fleet.meanDowntime)}`} />
-      </div>
-
-      <section className="card">
-        <h3>Last 7 days</h3>
-        <div className="timeline" role="img" aria-label="Status timeline, last 7 days">
-          {segs.map(({ f, s: st, e }) => (
-            <div key={f.id} className={`seg ${f.type === 'scheduled' ? 'sched' : 'down'}`} style={{ left: `${((st - t0) / span) * 100}%`, width: `${Math.max(0.3, ((e - st) / span) * 100)}%` }} title={`${f.reasonCode}: ${siteTime(f.start, tz, true)} – ${f.end ? siteTime(f.end, tz, true) : 'now'}`} />
-          ))}
-        </div>
-        <div className="timeline-axis">{Array.from({ length: 8 }, (_, i) => <span key={i}>{new Date(t0 + i * DAY).toLocaleDateString('en-CA', { timeZone: tz, month: 'short', day: 'numeric' })}</span>)}</div>
-        <div className="legend small" style={{ marginTop: 8 }}><span className="status run">● Up</span><span className="status sched">▲ Scheduled</span><span className="status down">■ Unscheduled</span></div>
-      </section>
-
-      <section className="card">
-        <h3>Open work orders ({openWos.length})</h3>
-        {openWos.length === 0 ? <p className="small muted">None open in the ERP.</p> : (
-          <div className="table-wrap" style={{ maxHeight: 260 }}>
-            <table>
-              <thead><tr><th>Work order</th><th>Type</th><th>Status</th><th>Priority</th><th>Description</th><th>Reported</th></tr></thead>
-              <tbody>{openWos.map((w) => (
-                <tr key={w.id}><td>{w.number}</td><td>{w.woType ?? '—'}</td><td>{w.status ?? '—'}</td><td>{w.priority ?? '—'}</td><td>{w.description}</td><td>{w.reportedAt ? siteTime(w.reportedAt, tz, true) : '—'}</td></tr>
-              ))}</tbody>
-            </table>
-          </div>
-        )}
-        <p className="small muted">From the last ERP import. The ERP stays the system of record; nothing is written back.</p>
-      </section>
-
-      <UnitComponents unitId={id} />
-      <UnitCondition unitId={id} />
+      {s.flag ? (
+        <section className="card us-current">
+          <p style={{ margin: 0 }}>
+            <strong>Down now:</strong> {s.flag.release?.system ?? s.flag.system ?? s.flag.reasonCode} since {siteTime(s.flag.start, tz, true)} ({fmtHours(hoursSince(s.flag.start, app.now))}).{' '}
+            <a className="btn primary" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 8 }} href={`#/event/${s.flag.id}`}>Open the current stop</a>
+          </p>
+          <p className="small muted" style={{ margin: '6px 0 0' }}>Notes, repair details, technicians and history are on the stop, not the unit.</p>
+        </section>
+      ) : last ? (
+        <p className="small">Up: back from <a href={`#/event/${last.id}`}>{last.release?.system ?? last.reasonCode}</a> at {siteTime(last.end!, tz, true)}, after {fmtHours(flagDownHours(last, { from: last.start, to: last.end! }, app.now))} down. Open a stop below to see its notes, repair details and history.</p>
+      ) : <p className="small muted">No stops recorded for this unit.</p>}
 
       <section>
         <h3>Down flags</h3>
@@ -224,6 +174,46 @@ export function UnitPage({ id }: { id: string }) {
           </table>
         </div>
       </section>
+
+      <div className="trust">SMU {lastSmu ? `${lastSmu.hours.toLocaleString()} h at ${siteTime(lastSmu.at, tz, true)}` : 'no reading'}</div>
+
+      <div className="grid kpis">
+        <Kpi label="PA, 28 days" v={fmtPct(k.pa)} sub={`Fleet ${fmtPct(fleet.pa)}`} />
+        <Kpi label="Utilisation" v={fmtPct(k.utilisation)} sub={`Fleet ${fmtPct(fleet.utilisation)}`} />
+        <Kpi label="MTBF (op. h)" v={fmtNum(k.mtbf, 0)} sub={`Fleet ${fmtNum(fleet.mtbf, 0)} · ${k.failures} failures`} />
+        <Kpi label="MTTR" v={fmtHours(k.mttr)} sub={`Fleet ${fmtHours(fleet.mttr)}`} />
+        <Kpi label="Mean downtime" v={fmtHours(k.meanDowntime)} sub={`Fleet ${fmtHours(fleet.meanDowntime)}`} />
+      </div>
+
+      <section className="card">
+        <h3>Last 7 days</h3>
+        <div className="timeline" role="img" aria-label="Status timeline, last 7 days">
+          {segs.map(({ f, s: st, e }) => (
+            <div key={f.id} className={`seg ${f.type === 'scheduled' ? 'sched' : 'down'}`} style={{ left: `${((st - t0) / span) * 100}%`, width: `${Math.max(0.3, ((e - st) / span) * 100)}%` }} title={`${f.reasonCode}: ${siteTime(f.start, tz, true)} – ${f.end ? siteTime(f.end, tz, true) : 'now'}`} />
+          ))}
+        </div>
+        <div className="timeline-axis">{Array.from({ length: 8 }, (_, i) => <span key={i}>{new Date(t0 + i * DAY).toLocaleDateString('en-CA', { timeZone: tz, month: 'short', day: 'numeric' })}</span>)}</div>
+        <div className="legend small" style={{ marginTop: 8 }}><span className="status run">● Up</span><span className="status sched">▲ Scheduled</span><span className="status down">■ Unscheduled</span></div>
+      </section>
+
+      <section className="card">
+        <h3>Open work orders ({openWos.length})</h3>
+        {openWos.length === 0 ? <p className="small muted">None open in the ERP.</p> : (
+          <div className="table-wrap" style={{ maxHeight: 260 }}>
+            <table>
+              <thead><tr><th>Work order</th><th>Type</th><th>Status</th><th>Priority</th><th>Description</th><th>Reported</th></tr></thead>
+              <tbody>{openWos.map((w) => (
+                <tr key={w.id}><td>{w.number}</td><td>{w.woType ?? '—'}</td><td>{w.status ?? '—'}</td><td>{w.priority ?? '—'}</td><td>{w.description}</td><td>{w.reportedAt ? siteTime(w.reportedAt, tz, true) : '—'}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        <p className="small muted">From the last ERP import. The ERP stays the system of record; nothing is written back.</p>
+      </section>
+
+      <UnitComponents unitId={id} />
+      <UnitCondition unitId={id} />
+
       {sheet && <FlagSheet asset={sheet} onClose={() => setSheet(null)} />}
     </div>
   );

@@ -27,8 +27,10 @@ Until now the app had no way to change it, so a unit parked in the data stayed p
 
 ## Raising flags on operational units
 
-- Every row on the board has a **+ Flag** button (**+ Wait** on a down unit) for roles that can raise flags there. It opens the
-  flag sheet straight away, without opening the unit page first.
-- On an operational unit the sheet now shows the standby reasons open by default (waiting operator, break time, shift change ...),
-  with **Flag down** below.
-- Ending one: the **End** button on the board row (docs/standby.md). Flagging the unit down ends its standby.
+Ope, 2 Dec 2026: "i like the previous style where you can mark as down and if you need to add flags you need to open unit to do that".
+The board rows no longer have a Flag button (it was added on 2 Dec and taken out the same day). To raise a flag on an operational
+unit, open the unit and press **Flag down**. On an operational unit the sheet shows the standby reasons (waiting operator, break
+time, shift change ...) open by default, with the down form below.
+
+Ending one is still a single press on the board: **End** on a standby flag or wait tag, **Return to service** on Parked
+(docs/standby.md).
