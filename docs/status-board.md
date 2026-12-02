@@ -47,7 +47,7 @@ under that flag's status and its row is tagged Parked. Parked time still leaves 
      flag with the reason (docs/standby.md), Parked with its time, and a proposed down flag. Being up is not the
      same as being used: standby time shows here.
    Alerts and a missing hour meter reading are no longer shown on the row; they are in the alerts list below.
-   On a phone each row folds into a short block with only the filled-in fields. Tapping a row opens the unit.
+   On a phone each row folds into a short block with only the filled-in fields. Tapping a row opens the unit's flag sheet (docs/unit-screen.md).
 6. Row order: unscheduled down (longest first), scheduled down (longest first), then operational with
    something open first (standby longest first, then other open items, then parked), then the rest by unit number.
 7. The alerts list follows the table.

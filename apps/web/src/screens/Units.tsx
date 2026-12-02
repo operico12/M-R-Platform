@@ -8,7 +8,6 @@ import { newHref } from '../improve/describe';
 import { useApp } from '../store';
 import { UnitComponents } from './Components';
 import { UnitCondition } from './Condition';
-import { ParkControl } from './UnitScreen';
 
 const DAY = 864e5;
 
@@ -91,10 +90,8 @@ export function UnitPage({ id }: { id: string }) {
         <span className="muted">{a.model} · {a.fleet} · serial {a.serial} · {a.externalAssetId}</span>
         <span className={`status ${s.status === 'parked' ? 'stale' : s.status}`}>{STATUS_WORD[s.status]}</span>
         {since && <span className="small muted">{s.flag ? '↓ down' : '↑ up'} {fmtHours(hoursSince(since, app.now))}</span>}
-        <ParkControl a={a} />
         <button className="btn primary" onClick={() => setSheet(a)}>{s.flag ? 'Update flag' : app.actor.role === 'technician' ? 'Propose down' : 'Flag down'}</button>
         {can(app.actor, 'create_actions') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('actions', { kind: 'unit', unitId: a.id })}>Raise action</a>}
-        {can(app.actor, 'run_rcas') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('rca', { kind: 'unit', unitId: a.id })}>Start RCA</a>}
       </div>
       {(() => {
         const mine = app.actions.filter((x) => x.source.unitId === a.id && (x.status === 'open' || x.status === 'in_progress'));
@@ -119,61 +116,6 @@ export function UnitPage({ id }: { id: string }) {
         <p className="small">Up: back from <a href={`#/event/${last.id}`}>{last.release?.system ?? last.reasonCode}</a> at {siteTime(last.end!, tz, true)}, after {fmtHours(flagDownHours(last, { from: last.start, to: last.end! }, app.now))} down. Open a stop below to see its notes, repair details and history.</p>
       ) : <p className="small muted">No stops recorded for this unit.</p>}
 
-      <section>
-        <h3>Down flags</h3>
-        {(() => {
-          const markable = flags.filter((f) => f.state === 'open' || f.state === 'released').slice(0, 60);
-          const mine = marked.filter((id) => markable.some((f) => f.id === id));
-          const canRca = can(app.actor, 'run_rcas');
-          return (
-            <div className="row" style={{ marginBottom: 8, alignItems: 'center' }}>
-              {canRca && mine.length
-                ? <a className="btn primary" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('rca', { kind: 'flag', unitId: a.id, flagIds: mine })}>Raise RCA for {mine.length} marked {mine.length === 1 ? 'stop' : 'stops'}</a>
-                : <button type="button" className="btn" disabled title={canRca ? 'Tick one or more stops first' : 'Reliability engineers and superintendents lead RCAs'}>Raise RCA</button>}
-              <span className="small muted">{canRca ? 'Tick stops to raise an RCA over them. ' : 'Reliability engineers and superintendents raise RCAs. '}Click a stop to see that event.</span>
-              {mine.length > 0 && <button type="button" className="linklike small" onClick={() => setMarked([])}>Clear marks</button>}
-            </div>
-          );
-        })()}
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th style={{ width: 36 }}><span className="sr-only">Mark</span></th><th>Type</th><th>Reason / system</th><th>Start</th><th>End</th><th className="num">Down</th><th className="num">In repair</th><th className="num">Waiting</th><th className="num">To 1st wrench</th><th>Work order</th><th>State</th></tr></thead>
-            <tbody>
-              {flags.slice(0, 60).map((f) => {
-                const all = { from: f.start, to: f.end ?? app.now };
-                const sh = stageHours(f, all, app.now);
-                const rep = sh.in_repair;
-                const tot = flagDownHours(f, all, app.now);
-                const ev = events.find((e) => e.flags[0]!.id === f.id);
-                const ttfw = ev ? timeToFirstWrench(ev) : null;
-                return (
-                  <tr key={f.id} className="row-link" tabIndex={0} aria-label={`Open the ${f.reasonCode} stop of ${siteTime(f.start, tz, true)}`}
-                    style={{ cursor: 'pointer', ...(f.state === 'voided' ? { opacity: 0.5, textDecoration: 'line-through' } : {}) }}
-                    onClick={() => { window.location.hash = `#/event/${f.id}`; }}
-                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); window.location.hash = `#/event/${f.id}`; } }}>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      {(f.state === 'open' || f.state === 'released') && (
-                        <input type="checkbox" aria-label={`Mark the ${f.reasonCode} stop of ${siteTime(f.start, tz, true)} for an RCA`} checked={marked.includes(f.id)}
-                          onChange={(e) => setMarked(e.target.checked ? [...marked, f.id] : marked.filter((x) => x !== f.id))} />
-                      )}
-                    </td>
-                    <td><span className={`status ${f.type === 'scheduled' ? 'sched' : 'down'}`}>{f.type === 'scheduled' ? '▲' : '■'}</span> {f.linkKind === 'type_switch' ? '↳ ' : ''}{f.type}</td>
-                    <td>{f.release?.system ?? f.reasonCode}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
-                    <td>{siteTime(f.start, tz, true)}</td>
-                    <td>{f.end ? siteTime(f.end, tz, true) : 'open'}</td>
-                    <td className="num">{fmtHours(tot)}</td>
-                    <td className="num">{fmtHours(rep)}</td>
-                    <td className="num">{fmtHours(tot - rep)}</td>
-                    <td className="num">{ttfw === null ? '—' : fmtHours(ttfw)}</td>
-                    <td>{f.workOrders.map((n) => `${n}${woStatus(n) ? ` (${woStatus(n)})` : ''}`).join(', ')}</td>
-                    <td>{f.state}{ev && !ev.isFailure && f.type === 'unscheduled' && !f.linkKind ? ' · minor stop' : ''}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
 
       <div className="trust">SMU {lastSmu ? `${lastSmu.hours.toLocaleString()} h at ${siteTime(lastSmu.at, tz, true)}` : 'no reading'}</div>
 
@@ -194,6 +136,43 @@ export function UnitPage({ id }: { id: string }) {
         </div>
         <div className="timeline-axis">{Array.from({ length: 8 }, (_, i) => <span key={i}>{new Date(t0 + i * DAY).toLocaleDateString('en-CA', { timeZone: tz, month: 'short', day: 'numeric' })}</span>)}</div>
         <div className="legend small" style={{ marginTop: 8 }}><span className="status run">● Up</span><span className="status sched">▲ Scheduled</span><span className="status down">■ Unscheduled</span></div>
+      </section>
+
+      <section>
+        <h3>Events</h3>
+        <p className="small muted" style={{ margin: '0 0 8px' }}>Click an event to see its notes, repair details and history. An RCA is raised from the event.</p>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Type</th><th>Reason / system</th><th>Start</th><th>End</th><th className="num">Down</th><th className="num">In repair</th><th className="num">Waiting</th><th className="num">To 1st wrench</th><th>Work order</th><th>State</th></tr></thead>
+            <tbody>
+              {flags.slice(0, 60).map((f) => {
+                const all = { from: f.start, to: f.end ?? app.now };
+                const sh = stageHours(f, all, app.now);
+                const rep = sh.in_repair;
+                const tot = flagDownHours(f, all, app.now);
+                const ev = events.find((e) => e.flags[0]!.id === f.id);
+                const ttfw = ev ? timeToFirstWrench(ev) : null;
+                return (
+                  <tr key={f.id} className="row-link" tabIndex={0} aria-label={`Open the ${f.reasonCode} stop of ${siteTime(f.start, tz, true)}`}
+                    style={{ cursor: 'pointer', ...(f.state === 'voided' ? { opacity: 0.5, textDecoration: 'line-through' } : {}) }}
+                    onClick={() => { window.location.hash = `#/event/${f.id}`; }}
+                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); window.location.hash = `#/event/${f.id}`; } }}>
+                    <td><span className={`status ${f.type === 'scheduled' ? 'sched' : 'down'}`}>{f.type === 'scheduled' ? '▲' : '■'}</span> {f.linkKind === 'type_switch' ? '↳ ' : ''}{f.type}</td>
+                    <td>{f.release?.system ?? f.reasonCode}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
+                    <td>{siteTime(f.start, tz, true)}</td>
+                    <td>{f.end ? siteTime(f.end, tz, true) : 'open'}</td>
+                    <td className="num">{fmtHours(tot)}</td>
+                    <td className="num">{fmtHours(rep)}</td>
+                    <td className="num">{fmtHours(tot - rep)}</td>
+                    <td className="num">{ttfw === null ? '—' : fmtHours(ttfw)}</td>
+                    <td>{f.workOrders.map((n) => `${n}${woStatus(n) ? ` (${woStatus(n)})` : ''}`).join(', ')}</td>
+                    <td>{f.state}{ev && !ev.isFailure && f.type === 'unscheduled' && !f.linkKind ? ' · minor stop' : ''}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="card">

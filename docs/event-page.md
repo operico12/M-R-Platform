@@ -8,14 +8,11 @@ Ope, 1 Dec 2026, on the unit screen's Down flags table:
 Code: `packages/core/src/unit-history.ts` (`historyOfStop`), `unit-notes.ts` (`addNote` with `flagId`), `improve.ts` (`rcaFlagIds`),
 tested in `test/unit-screen.test.ts`. Screen: `apps/web/src/screens/Event.tsx` (`#/event/<flag id>`, under Units in the menu).
 
-## Down flags table (unit screen)
+## Events table (unit screen)
 
-- A **tick box** in front of each open or released stop. Voided and proposed stops cannot be ticked.
-- **Raise RCA for N marked stops** above the table starts one RCA over every ticked stop. The form lists them. Only the
-  unit's own stops are kept from the link (`rcaFlagIds`), so a pasted link cannot attach another unit's stops.
-- The button is disabled with a reason for roles that cannot start RCAs (`run_rcas`: reliability engineers and
-  superintendents). Anyone can tick; only the button is limited.
-- **Click a row** (or Enter on it) to open that event. The tick box does not open it.
+Ope, 2 Dec 2026: "remove the start rca button from the top and raise rca, it is only possible on the event page". The unit page's
+table is called **Events** and sits after the stats and the last 7 days. It has no tick boxes and no RCA button. **Click a row** (or
+press Enter on it) to open that event. The new-RCA link can still carry several stops (`rcaFlagIds`); no screen builds one now.
 
 ## What the event page shows
 

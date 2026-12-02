@@ -46,6 +46,7 @@ import { useMemo, useState } from 'react';
 import { fmtHours, fromLocalInput, hoursSince, locationLabel, siteTime, stageLabel, toLocalInput } from '../format';
 import { useApp } from '../store';
 import { FlagIcon } from './FlagIcon';
+import { ParkControl } from '../screens/UnitScreen';
 
 
 export function FlagSheet({ asset, onClose }: { asset: Asset; onClose: () => void }) {
@@ -61,7 +62,8 @@ export function FlagSheet({ asset, onClose }: { asset: Asset; onClose: () => voi
           {asset.unitNumber} <span className="muted small">{asset.model} · {asset.fleet}</span>
         </h3>
         {!flag && !plant && <StandbyPanel asset={asset} onDone={onClose} />}
-        {!flag && <FlagDownForm asset={asset} onDone={onClose} />}
+        {!flag && !plant && <ParkPanel asset={asset} />}
+        {!flag && <MarkDownButton asset={asset} onDone={onClose} />}
         {flag?.state === 'proposed' && (plant ? <PlantProposalPanel asset={asset} flag={flag} /> : <ProposalPanel asset={asset} flag={flag} />)}
         {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} />}
         <p className="small muted" style={{ marginTop: 24 }}>
@@ -130,6 +132,30 @@ function StandbyPanel({ asset, onDone }: { asset: Asset; onDone: () => void }) {
   );
 }
 
+// ---------- park (docs/parked.md) ----------
+
+/** Parked is a flag for an operational unit: it leaves calendar hours until the unit is returned to service. */
+function ParkPanel({ asset }: { asset: Asset }) {
+  const app = useApp();
+  if (!can(app.actor, 'set_lifecycle', asset.fleet)) return null;
+  const parked = app.ds.lifecycle.some((l) => l.assetId === asset.id && l.status !== 'active' && Date.parse(l.start) <= Date.parse(app.now) && (!l.end || Date.parse(app.now) < Date.parse(l.end)));
+  return (
+    <section className="standby-panel">
+      <strong>{parked ? 'Parked' : 'Park the unit'}</strong>
+      <p className="small muted" style={{ margin: '4px 0 8px' }}>{parked ? 'Parked time leaves calendar hours, so it does not count against PA.' : 'For a unit set aside for a long time (storage, waiting on a decision). Parked time leaves calendar hours.'}</p>
+      <ParkControl a={asset} />
+    </section>
+  );
+}
+
+// ---------- mark down, on its own button ----------
+
+function MarkDownButton({ asset, onDone }: { asset: Asset; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" className="btn danger big" style={{ marginTop: 12 }} onClick={() => setOpen(true)}>Mark unit down</button>;
+  return <FlagDownForm asset={asset} onDone={onDone} />;
+}
+
 // ---------- wait tags (docs/wait-tags.md) ----------
 
 function WaitPanel({ asset }: { asset: Asset }) {
@@ -176,7 +202,7 @@ function WaitPanel({ asset }: { asset: Asset }) {
         </ul>
       )}
       {allowed ? (
-        <details className="wp-add">
+        <details className="wp-add" open>
           <summary>Add what it is waiting for</summary>
           <div className="chips" role="group" aria-label="Waiting for" style={{ margin: '8px 0' }}>
             {free.map((k) => <button key={k.code} type="button" className="chip" aria-pressed={kind === k.code} onClick={() => setKind(k.code)}><FlagIcon code={k.code} />{k.label}</button>)}
