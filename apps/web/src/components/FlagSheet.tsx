@@ -49,7 +49,8 @@ import { FlagIcon } from './FlagIcon';
 import { ParkControl } from '../screens/UnitScreen';
 
 
-export function FlagSheet({ asset, onClose }: { asset: Asset; onClose: () => void }) {
+/** `initial: 'down'` opens the sheet with the mark-down form already open (the board's Mark down button). */
+export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' }) {
   const app = useApp();
   const plant = asset.assetClass === 'fixed_plant';
   const flag = (plant ? app.plant.flags : app.flags).find((f) => f.unitId === asset.id && (f.state === 'open' || f.state === 'proposed'));
@@ -63,7 +64,7 @@ export function FlagSheet({ asset, onClose }: { asset: Asset; onClose: () => voi
         </h3>
         {!flag && !plant && <StandbyPanel asset={asset} onDone={onClose} />}
         {!flag && !plant && <ParkPanel asset={asset} />}
-        {!flag && <MarkDownButton asset={asset} onDone={onClose} />}
+        {!flag && <MarkDownButton asset={asset} onDone={onClose} startOpen={initial === 'down'} />}
         {flag?.state === 'proposed' && (plant ? <PlantProposalPanel asset={asset} flag={flag} /> : <ProposalPanel asset={asset} flag={flag} />)}
         {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} />}
         <p className="small muted" style={{ marginTop: 24 }}>
@@ -150,8 +151,8 @@ function ParkPanel({ asset }: { asset: Asset }) {
 
 // ---------- mark down, on its own button ----------
 
-function MarkDownButton({ asset, onDone }: { asset: Asset; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
+function MarkDownButton({ asset, onDone, startOpen = false }: { asset: Asset; onDone: () => void; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   if (!open) return <button type="button" className="btn danger big" style={{ marginTop: 12 }} onClick={() => setOpen(true)}>Mark unit down</button>;
   return <FlagDownForm asset={asset} onDone={onDone} />;
 }
