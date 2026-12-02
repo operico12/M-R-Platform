@@ -8,7 +8,7 @@ import { newHref } from '../improve/describe';
 import { useApp } from '../store';
 import { UnitComponents } from './Components';
 import { UnitCondition } from './Condition';
-import { HistoryCard, InvestigationCard, NotesCard, RepairDetailsCard, TechniciansCard, UnitNow } from './UnitScreen';
+import { HistoryCard, InvestigationCard, NotesCard, ParkControl, RepairDetailsCard, TechniciansCard, UnitNow } from './UnitScreen';
 
 const DAY = 864e5;
 
@@ -91,6 +91,7 @@ export function UnitPage({ id }: { id: string }) {
         <span className="muted">{a.model} · {a.fleet} · serial {a.serial} · {a.externalAssetId}</span>
         <span className={`status ${s.status === 'parked' ? 'stale' : s.status}`}>{STATUS_WORD[s.status]}</span>
         {since && <span className="small muted">{s.flag ? '↓ down' : '↑ up'} {fmtHours(hoursSince(since, app.now))}</span>}
+        <ParkControl a={a} />
         <button className="btn primary" onClick={() => setSheet(a)}>{s.flag ? 'Update flag' : app.actor.role === 'technician' ? 'Propose down' : 'Flag down'}</button>
         {can(app.actor, 'create_actions') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('actions', { kind: 'unit', unitId: a.id })}>Raise action</a>}
         {can(app.actor, 'run_rcas') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('rca', { kind: 'unit', unitId: a.id })}>Start RCA</a>}

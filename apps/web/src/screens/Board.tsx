@@ -3,12 +3,13 @@
 // and for how long (Ope, 31 Oct 2026). Readable from 3 metres in TV mode.
 
 import {
-  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, endStandby, endWait, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
+  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, canPropose, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
   downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagIcon } from '../components/FlagIcon';
+import { FlagSheet } from '../components/FlagSheet';
 import { fmtHours, hoursSince, locationLabel, siteTime, unitStatus } from '../format';
 import { useApp } from '../store';
 
@@ -49,6 +50,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const waitLabel = (code: string) => app.waitKinds.find((x) => x.code === code)?.label ?? code;
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
+  // The flag sheet from a row's Flag button: raise standby or a down flag without opening the unit first.
+  const [sheet, setSheet] = useState<Asset | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -129,7 +132,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   // One table row per unit (Ope, 31 Oct 2026). The Flags column lists only what takes time from the unit,
   // one sub-row each with its hours: wait tags of the stop for a down unit; standby, parked or a proposal when up.
   const report = (res: { ok: boolean; errors?: string[] }) => setEndError(res.ok ? null : (res.errors ?? ['That could not be done.']).join(' '));
-  type Item = { key: string; code: string; label: string; time: string; running: boolean; cls: string; end?: () => void; endWhat?: string };
+  type Item = { key: string; code: string; label: string; time: string; running: boolean; cls: string; end?: () => void; endWhat?: string; endText?: string };
   const items = (r: Row): Item[] => {
     const out: Item[] = [];
     const f = r.flag;
@@ -156,7 +159,13 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
       }
       if (r.proposal) out.push({ key: 'pr', code: 'proposed', label: `Down proposed: ${r.proposal.reasonCode}`, time: hrs(r.proposal.enteredAt), running: true, cls: 'fi-warn' });
     }
-    if (r.parked) out.push({ key: 'pk', code: 'parked', label: 'Parked', time: hrs(r.parkedSince), running: true, cls: 'fi-parked' });
+    if (r.parked) {
+      const canReturn = !tv && can(app.actor, 'set_lifecycle', r.a.fleet);
+      out.push({
+        key: 'pk', code: 'parked', label: 'Parked', time: hrs(r.parkedSince), running: true, cls: 'fi-parked',
+        ...(canReturn ? { endText: 'Return to service', endWhat: 'parked', end: () => report(app.runLifecycle(r.a, (c) => returnToService(c, {}))) } : {}),
+      });
+    }
     return out;
   };
   // Hours of the stop with at least one wait open (overlaps counted once, KPI-046).
@@ -196,15 +205,19 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
           : <span className="muted small">no stops on record</span>}</td>
         <td className="bt-eta" data-label="ETA">{etaCell(f)}</td>
         <td className="bt-flags" data-label="Flags">
+          {!tv && (f ? can(app.actor, 'set_waits', r.a.fleet) || can(app.actor, 'set_clear_flag', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet) || can(app.actor, 'set_clear_flag', r.a.fleet) || canPropose(app.actor, 'set_clear_flag', r.a.fleet)) && (
+            <button type="button" className="fi-add" aria-label={f ? `Add a wait tag or update the flag on ${r.unitNumber}` : `Raise a flag on ${r.unitNumber}`}
+              onClick={(e) => { e.stopPropagation(); setSheet(r.a); }} onKeyDown={(e) => e.stopPropagation()}>{f ? '+ Wait' : '+ Flag'}</button>
+          )}
           {list.length === 0 ? <span className="muted">—</span> : (
             <ul className="fitems">
               {list.map((c) => (
                 <li key={c.key} className={`${c.cls}${c.running ? ' fi-run' : ''}`}>
                   <span className="fi-l"><FlagIcon code={c.code} size={14} /> {c.label}</span><span className="fi-t">{c.time}</span>
                   {c.end && (
-                    <button type="button" className="fi-end" aria-label={`End ${c.endWhat} on ${r.unitNumber}`} title="End now"
+                    <button type="button" className="fi-end" aria-label={`${c.endText ?? `End ${c.endWhat}`} on ${r.unitNumber}`} title={c.endText ?? 'End now'}
                       onClick={(e) => { e.stopPropagation(); c.end!(); }}
-                      onKeyDown={(e) => e.stopPropagation()}>End</button>
+                      onKeyDown={(e) => e.stopPropagation()}>{c.endText ?? 'End'}</button>
                   )}
                 </li>
               ))}
@@ -353,6 +366,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </p>
       )}
 
+      {sheet && <FlagSheet asset={sheet} onClose={() => setSheet(null)} />}
     </div>
   );
 }

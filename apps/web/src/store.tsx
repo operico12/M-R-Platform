@@ -20,6 +20,8 @@ import {
   type WaitTag,
   type WaitKind,
   type StandbyContext,
+  type LifecycleContext,
+  type LifecycleResult,
   type StandbyFlag,
   type StandbyReason,
   type StandbyResult,
@@ -75,7 +77,7 @@ import {
 import { demoImprovements } from './data/demo-improve';
 import { demoStandby } from './data/demo-standby';
 import { demoWaits } from './data/demo-waits';
-import { saveLines, saveClosures, addSiteRemote, loadAccessRequests, decideAccessRemote, setTestRoleRemote, loadApiKeys, createApiKeyRemote, revokeApiKeyRemote, loadSnapshot, retireSiteRemote, savePlantNodes, saveShutdown, sendRound, saveProcessDelays, saveRunSignals, type PlantData, saveRcmModes, saveJobPlanVersion, saveCmResponse, saveOilSamples, saveComponentRecord, saveViewRecord, saveAnalysisRecord, loadPhoto, saveForms, sendInspection, sendPhoto, SendError, saveAlertAnswer, saveDecision, saveRequests, saveFlags, saveStandby, saveWaits, saveNotes, saveAssignments, saveRecords, saveSetting, saveTarget, saveTaskStatus, type Loaded } from './data/remote';
+import { saveLines, saveClosures, addSiteRemote, loadAccessRequests, decideAccessRemote, setTestRoleRemote, loadApiKeys, createApiKeyRemote, revokeApiKeyRemote, loadSnapshot, retireSiteRemote, savePlantNodes, saveShutdown, sendRound, saveProcessDelays, saveRunSignals, type PlantData, saveRcmModes, saveJobPlanVersion, saveCmResponse, saveOilSamples, saveComponentRecord, saveViewRecord, saveAnalysisRecord, loadPhoto, saveForms, sendInspection, sendPhoto, SendError, saveAlertAnswer, saveDecision, saveRequests, saveFlags, saveLifecycle, saveStandby, saveWaits, saveNotes, saveAssignments, saveRecords, saveSetting, saveTarget, saveTaskStatus, type Loaded } from './data/remote';
 import { demoProjects } from './data/demo-projects';
 import { demoForms, demoInspections } from './data/demo-inspections';
 import { DEMO_SITES, demoFleet, type SiteChoice } from './data/sites';
@@ -230,6 +232,8 @@ export interface AppState {
   standby: StandbyFlag[];
   standbyReasons: StandbyReason[];
   runStandby: (asset: Asset, cmd: (ctx: StandbyContext) => StandbyResult) => StandbyResult;
+  /** Park a unit or return it to service (docs/parked.md). */
+  runLifecycle: (asset: Asset, cmd: (ctx: LifecycleContext) => LifecycleResult) => LifecycleResult;
   /** Wait tags on down units (docs/wait-tags.md). */
   waits: WaitTag[];
   waitKinds: WaitKind[];
@@ -513,6 +517,21 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
       return r;
     },
     [actor, ds.lifecycle, flags, live, failed, setStandby],
+  );
+
+  const runLifecycle = useCallback(
+    (asset: Asset, cmd: (ctx: LifecycleContext) => LifecycleResult): LifecycleResult => {
+      const nowIso = new Date().toISOString();
+      const r = cmd({ now: nowIso, actor, asset, intervals: ds.lifecycle.filter((l) => l.assetId === asset.id) });
+      if (r.ok) {
+        setDs((prev) => ({ ...prev, lifecycle: [...prev.lifecycle.filter((l) => l.assetId !== asset.id), ...r.intervals] }));
+        setAudit((prev) => [...r.audit, ...prev]);
+        setNow(nowIso);
+        if (live) saveLifecycle(siteId, asset.id, r.status, r.at, r.audit).catch(failed);
+      }
+      return r;
+    },
+    [actor, ds.lifecycle, live, failed],
   );
 
   const runDelay = useCallback(
@@ -1350,7 +1369,7 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
     if (!live) { setRole(r); return null; }
     try { await setTestRoleRemote(siteId, r); onReload?.(); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
   }, [live, siteId, onReload]);
-  const value: AppState = { runLines, runClosures, ownRole, setTestRole: setTestRoleCmd, accessSettings, runAccessSettings, accessRequests, loadAccessRequests: loadAccessRequestsCmd, decideAccess: decideAccessCmd, apiKeys, loadApiKeys: loadApiKeysCmd, createApiKey: createApiKeyCmd, revokeApiKey: revokeApiKeyCmd, importSource, importMapping, runImportSource, sites, switchSite: (id: string) => onSwitchSite?.(id), snapshot, addSite: addSiteCmd, retireSite: retireSiteCmd, ds, forms, runForms, inspections, drafts, saveDraft, discardDraft, runInspection, outbox, sendOutbox: () => void sendOutbox(true), dropOutboxItem, photo, workSettings, runWorkSettings, alertSettings, runAlertSettings, alertAnswers, runAlertAnswer, analyses, runAnalysis, views, runView, components, componentEvents, lifeTargets, runComponents, oilSamples, cmResponses, conditionSettings, runSamples, runResponse, runConditionSettings, rcmModes, jobPlanVersions, rcmSettings, runRcm, runJobPlan, runRcmSettings, sparesSettings, runSparesSettings, assistSettings, runAssistSettings, suggester, plant, plantSettings, runPlantSettings, runDelay, runClassify, addSignals, runNode, runShutdown, runShutdownFlow, rounds, roundDrafts, beginRound, saveRoundDraft, discardRound, runRound, ruleAlerts: ruleAlertList, requests, runRequest, decide, actions: improve.actions, rcas: improve.rcas, projects: improve.projects, runImprove, people, userName, targets, targetOf, targetList, users, codes, runConsole, mode: live ? 'live' : 'demo', syncError, clearSyncError: () => setSyncError(null), signOut: onSignOut, importRuns, applyImport, newId, flags, standby, standbyReasons: DEFAULT_STANDBY_REASONS, runStandby, waits, waitKinds: DEFAULT_WAIT_KINDS, runWaits, notes, assignments, runNotes, runAssignments, audit, rules, now, actor, setRole, run, lastSync: ds.generatedAt, theme, setTheme };
+  const value: AppState = { runLines, runClosures, ownRole, setTestRole: setTestRoleCmd, accessSettings, runAccessSettings, accessRequests, loadAccessRequests: loadAccessRequestsCmd, decideAccess: decideAccessCmd, apiKeys, loadApiKeys: loadApiKeysCmd, createApiKey: createApiKeyCmd, revokeApiKey: revokeApiKeyCmd, importSource, importMapping, runImportSource, sites, switchSite: (id: string) => onSwitchSite?.(id), snapshot, addSite: addSiteCmd, retireSite: retireSiteCmd, ds, forms, runForms, inspections, drafts, saveDraft, discardDraft, runInspection, outbox, sendOutbox: () => void sendOutbox(true), dropOutboxItem, photo, workSettings, runWorkSettings, alertSettings, runAlertSettings, alertAnswers, runAlertAnswer, analyses, runAnalysis, views, runView, components, componentEvents, lifeTargets, runComponents, oilSamples, cmResponses, conditionSettings, runSamples, runResponse, runConditionSettings, rcmModes, jobPlanVersions, rcmSettings, runRcm, runJobPlan, runRcmSettings, sparesSettings, runSparesSettings, assistSettings, runAssistSettings, suggester, plant, plantSettings, runPlantSettings, runDelay, runClassify, addSignals, runNode, runShutdown, runShutdownFlow, rounds, roundDrafts, beginRound, saveRoundDraft, discardRound, runRound, ruleAlerts: ruleAlertList, requests, runRequest, decide, actions: improve.actions, rcas: improve.rcas, projects: improve.projects, runImprove, people, userName, targets, targetOf, targetList, users, codes, runConsole, mode: live ? 'live' : 'demo', syncError, clearSyncError: () => setSyncError(null), signOut: onSignOut, importRuns, applyImport, newId, flags, standby, standbyReasons: DEFAULT_STANDBY_REASONS, runStandby, runLifecycle, waits, waitKinds: DEFAULT_WAIT_KINDS, runWaits, notes, assignments, runNotes, runAssignments, audit, rules, now, actor, setRole, run, lastSync: ds.generatedAt, theme, setTheme };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

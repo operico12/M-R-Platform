@@ -355,6 +355,12 @@ export async function saveStandby(siteId: string, rows: StandbyFlag[], audit: Au
   if (audit.length) must(await remote!.rpc('app_log', { p_site: siteId, p_entries: audit }));
 }
 
+/** Park a unit or return it to service (docs/parked.md, SQL 30). */
+export async function saveLifecycle(siteId: string, assetId: string, status: 'active' | 'parked', at: string, audit: AuditEntry[]): Promise<void> {
+  must(await remote!.rpc('app_set_lifecycle', { p_site: siteId, p_asset: assetId, p_status: status, p_at: at }));
+  if (audit.length) must(await remote!.rpc('app_log', { p_site: siteId, p_entries: audit }));
+}
+
 /** The Admin's line changes (docs/shop-lines.md, SQL 27). */
 export async function saveLines(siteId: string, rows: ShopLine[], audit: AuditEntry[]): Promise<void> {
   must(await remote!.rpc('app_save_lines', { p_site: siteId, p_rows: rows }));
