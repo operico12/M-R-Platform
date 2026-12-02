@@ -30,8 +30,8 @@ Until now the app had no way to change it, so a unit parked in the data stayed p
 
 Ope, 2 Dec 2026: "i like the previous style where you can mark as down and if you need to add flags you need to open unit to do that".
 The board rows have no Flag button (it was added on 2 Dec and taken out the same day). Clicking a unit opens its flag sheet. On an
-operational unit the sheet shows the standby reasons (waiting operator, break time, shift change ...) open by default, the Park box,
-and **Mark unit down** on its own button.
+operational unit the sheet shows only what was asked for (docs/unit-screen.md): **Add flag** shows the standby reasons (waiting
+operator, break time, shift change ...) and the Park box; **Mark down** shows the down form.
 
 Ending one is still a single press on the board: **End** on a standby flag or wait tag, **Return to service** on Parked
 (docs/standby.md).

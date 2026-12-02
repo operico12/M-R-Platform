@@ -19,11 +19,17 @@ Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want, like i
 board opens the unit's **flag sheet** (the side panel). The last column of each row has the buttons (Ope, 2 Dec 2026: "maybe add the three buttons here instead: mark down, add flag, open unit"): **Mark down** (operational units; opens the sheet with the down form open; "Propose down" for a technician), **Add flag** (standby flags on an operational unit, waiting flags on a down unit) and **Open unit** (the unit page). A button only shows if the role can do it. TV mode has no buttons. The unit page (`#/unit/<id>`) is the sheet's **Open unit page** link. On a
 TV board nothing opens. The End and Return to service buttons in a row do not open the sheet.
 
-## The flag sheet: flags depend on the unit's status
+## The flag sheet: only what was asked for
 
-- **Operational unit**: the **standby flags** (shift change, break, waiting for an operator, ...), a **Park the unit** box
-  (docs/parked.md), and a **Mark unit down** button on its own. The down form opens only when that button is pressed.
-- **Down unit**: the stop's stage, location and ETA, and the **waiting flags** (parts or materials, management decision,
+Ope, 2 Dec 2026: the standby flags and Park "should only show when the flag action is clicked, it is noise when i want to flag a
+unit, and vice versa."
+
+- **Operational unit**, opened by a row button: **Mark down** shows only the down form; **Add flag** shows only the standby flags
+  (shift change, break, waiting for an operator, ...) and the **Park the unit** box (docs/parked.md).
+- **Operational unit**, opened by clicking the row: two buttons, **Mark unit down** and **Add flag (standby, park)**. Either one
+  shows its part, with **← Other actions** to go back. Add flag shows only for roles that can raise standby or park.
+- **Fixed plant unit**: goes straight to the stop form (plant has no standby).
+- **Down unit**: the stage, location and ETA, and the **waiting flags** (parts or materials, management decision,
   technician, tow, ...), open by default. Mark operational (release) is here too.
 
 ## What the unit page shows

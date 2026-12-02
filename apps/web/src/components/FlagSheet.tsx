@@ -49,11 +49,19 @@ import { FlagIcon } from './FlagIcon';
 import { ParkControl } from '../screens/UnitScreen';
 
 
-/** `initial: 'down'` opens the sheet with the mark-down form already open (the board's Mark down button). */
+/**
+ * The flag sheet. Ope, 2 Dec 2026: the flag choices "should only show when the flag action is clicked, it is noise when i want to
+ * flag a unit, and vice versa". For an up unit the sheet shows only what was asked for: `initial: 'down'` (the board's Mark down
+ * button) shows the down form; `initial: 'flag'` (Add flag) shows the standby flags and Park. Opened from the row itself it first
+ * asks which. A down unit shows its own panel (stage, waiting flags, release).
+ */
 export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' }) {
   const app = useApp();
   const plant = asset.assetClass === 'fixed_plant';
   const flag = (plant ? app.plant.flags : app.flags).find((f) => f.unitId === asset.id && (f.state === 'open' || f.state === 'proposed'));
+  const [mode, setMode] = useState<'down' | 'flag' | undefined>(plant ? 'down' : initial);
+  const canFlag = can(app.actor, 'set_standby', asset.fleet) || can(app.actor, 'set_lifecycle', asset.fleet);
+  const back = !plant && <button type="button" className="linklike small" style={{ marginBottom: 8 }} onClick={() => setMode(undefined)}>← Other actions</button>;
   return (
     <>
       <div className="scrim" onClick={onClose} />
@@ -62,9 +70,25 @@ export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: 
         <h3>
           {asset.unitNumber} <span className="muted small">{asset.model} · {asset.fleet}</span>
         </h3>
-        {!flag && !plant && <StandbyPanel asset={asset} onDone={onClose} />}
-        {!flag && !plant && <ParkPanel asset={asset} />}
-        {!flag && <MarkDownButton asset={asset} onDone={onClose} startOpen={initial === 'down'} />}
+        {!flag && mode === undefined && (
+          <div className="stack" style={{ marginTop: 12 }}>
+            <button type="button" className="btn danger big" onClick={() => setMode('down')}>Mark unit down</button>
+            {canFlag && <button type="button" className="btn big" onClick={() => setMode('flag')}>Add flag (standby, park)</button>}
+          </div>
+        )}
+        {!flag && mode === 'flag' && !plant && (
+          <>
+            {back}
+            <StandbyPanel asset={asset} onDone={onClose} />
+            <ParkPanel asset={asset} />
+          </>
+        )}
+        {!flag && mode === 'down' && (
+          <>
+            {back}
+            <FlagDownForm asset={asset} onDone={onClose} />
+          </>
+        )}
         {flag?.state === 'proposed' && (plant ? <PlantProposalPanel asset={asset} flag={flag} /> : <ProposalPanel asset={asset} flag={flag} />)}
         {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} />}
         <p className="small muted" style={{ marginTop: 24 }}>
@@ -147,14 +171,6 @@ function ParkPanel({ asset }: { asset: Asset }) {
       <ParkControl a={asset} />
     </section>
   );
-}
-
-// ---------- mark down, on its own button ----------
-
-function MarkDownButton({ asset, onDone, startOpen = false }: { asset: Asset; onDone: () => void; startOpen?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
-  if (!open) return <button type="button" className="btn danger big" style={{ marginTop: 12 }} onClick={() => setOpen(true)}>Mark unit down</button>;
-  return <FlagDownForm asset={asset} onDone={onDone} />;
 }
 
 // ---------- wait tags (docs/wait-tags.md) ----------
