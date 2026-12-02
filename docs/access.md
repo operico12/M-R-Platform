@@ -80,6 +80,7 @@ Ope, 30 Oct 2026: during development the Admin needs to try every screen and act
   and every change is audited under the Admin's own name.
 - When test mode is turned off, everyone is back to their own role at once; any pick is ignored,
   and full control ends.
+- **The synthetic demo opens as Admin with test mode on** (Ope, 2 Dec 2026: "i cant really test the website if i wont have access to some things"), so every screen and button is open. The role rules are not removed: pick another role in "Viewing as" to see exactly what that role gets. A real site (Supabase) keeps its own setting, which starts off.
 - **Turn test mode off before real users join the site.** The Console shows a warning while it is on.
 
 ## Later

@@ -333,7 +333,7 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
   const [improve, setImprove] = useState(() => (live ? { actions: live.actions, rcas: live.rcas, projects: live.projects } : { ...demoImprovements(ds), projects: demoProjects(ds) }));
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [now, setNow] = useState(() => new Date().toISOString());
-  const [role, setRole] = useState<Role>('supervisor');
+  const [role, setRole] = useState<Role>(live ? 'supervisor' : 'admin');
   const [theme, setThemeState] = useState<'light' | 'dark'>(readTheme);
   const rules = live?.rules ?? DEFAULT_FLAG_RULES;
   const siteId = ds.site.id;
@@ -358,7 +358,10 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
     }
   }, []);
 
-  const [accessSettings, setAccessSettingsState] = useState<AccessSettings>(live?.accessSettings ?? DEFAULT_ACCESS);
+  // Ope, 2 Dec 2026: "i cant really test the website if i wont have access to some things". The synthetic demo opens as Admin
+  // with test mode on (full control, docs/access.md section 4). The role rules are untouched: pick another role in "Viewing as" to
+  // see them. A real site (live) keeps its own setting, which starts off, and the database enforces the roles either way.
+  const [accessSettings, setAccessSettingsState] = useState<AccessSettings>(live?.accessSettings ?? { ...DEFAULT_ACCESS, testMode: true });
   // Admin full control in test mode (docs/access.md section 4): own role Admin, no other role picked.
   // live.role already went through the two-step check and the test pick, as site_role() does.
   const actor: Actor = useMemo(() => {
