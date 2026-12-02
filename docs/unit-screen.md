@@ -20,28 +20,29 @@ The flag sheet still opens from the screen's "Flag down" or "Update flag" button
 
 ## What the screen shows
 
-1. **Header**: unit, model, fleet, status (Unscheduled, Scheduled or Operational), time down or up, and the
-   buttons the person's role allows: Flag down or Update flag, Raise action, Start RCA.
-2. **Now** (down units):
-   - the stop: problem, stage, where it is, ETA, and the waits with their times
-   - the repair details
-   - the assigned technicians
-   - whether the stop is marked for investigation
+Ope, 2 Dec 2026: the Down flags table goes to the top of the page; notes, history and repair details are not on the
+unit page but on each stop (docs/event-page.md): "if i need to see current notes or repair details for a unit i open the
+most recent down where the machine has not been released. the notes should be tied to event not unit."
 
-   An up unit shows its up time and any standby or parked time instead.
-3. **Notes**: repair notes and comments, newest first, each with who wrote it and when. A note written while
-   the unit is down belongs to that stop.
-4. **History**: one list, newest first, of everything that happened to the unit. That covers each stop
-   (down, stage changes, moves, ETAs, waits, technicians, details, investigation, release), standby and parked
-   time, and the notes. Filters narrow it to stops and repairs, notes, or standby and parked time.
-   For an up unit, the left side shows the last stop's repair details and investigation mark instead.
-5. Below these, as before: KPIs for the last 28 days, the 7-day timeline, open work orders, components,
-   condition and the list of stops.
+1. **Header**: unit, model, fleet, status (Unscheduled, Scheduled or Operational), time down or up, and the
+   buttons the person's role allows: Park unit or Return to service, Flag down or Update flag, Raise action, Start RCA.
+   Raising a flag on an operational unit (standby, down) is done from here: open the unit, then Flag down. The standby
+   reasons are open in the sheet.
+2. **Down flags** (first table): every stop, newest first, with a tick box to raise one RCA over several. Clicking a
+   stop opens that event. A box above the table links to **the current stop** (the most recent one not released);
+   an up unit shows when it came back and from what.
+3. Below it, as before: SMU reading, KPIs for the last 28 days, the 7-day timeline, open work orders, components
+   and condition.
+
+On the **event** (`#/event/<id>`): the stop, repair details, assigned technicians, the investigation mark, the **event
+notes**, and the **history** of the event with up to 250 earlier items of the unit below it.
 
 ## Notes
 
 - Kinds: **repair note** (what was found or done) and **comment** (anything else).
-- A note has its text, who wrote it, when it was entered, and the stop it belongs to (if the unit was down).
+- A note has its text, who wrote it, when it was entered, and the **stop it belongs to**. Notes are written on a stop, not on
+  the unit: with no stop to put it on (an up unit), a note is refused. Notes from before this rule that belong to no stop
+  stay in the unit's history.
 - Notes are added, never edited or deleted (rule 5). A wrong note is voided with a reason by the person who
   wrote it, or by a superintendent. A voided note stays in the history, struck through.
 - Up to 2,000 characters. Empty notes are refused.

@@ -117,3 +117,14 @@ export function historyOfStop(items: HistoryItem[], flag: Pick<DownFlag, 'id' | 
   const to = ms(flag.end ?? now);
   return items.filter((i) => i.flagId === flag.id || i.flagIds?.includes(flag.id) || (!i.flagId && !i.flagIds && ms(i.at) >= from && ms(i.at) <= to));
 }
+
+export const HISTORY_BEFORE_LIMIT = 250;
+
+/**
+ * What happened to the unit before a stop began: every item older than the stop's start that is not part of the stop,
+ * newest first, up to `limit` (250). It sits under the stop's own history on the event page.
+ */
+export function historyBefore(items: HistoryItem[], flag: Pick<DownFlag, 'id' | 'start' | 'end'>, limit = HISTORY_BEFORE_LIMIT): HistoryItem[] {
+  const own = new Set(historyOfStop(items, flag, flag.end ?? new Date(8.64e15).toISOString()));
+  return items.filter((i) => ms(i.at) < ms(flag.start) && !own.has(i) && i.flagId !== flag.id && !i.flagIds?.includes(flag.id)).slice(0, limit);
+}

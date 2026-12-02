@@ -23,13 +23,15 @@ tested in `test/unit-screen.test.ts`. Screen: `apps/web/src/screens/Event.tsx` (
 - Times: down, out, down time, in repair, waiting, to first wrench.
 - Repair details, technicians and the investigation mark of that stop (the same cards as the unit screen).
 - The stop: where now, work orders, RCAs, the stage table and the places table.
-- **Event notes**: technicians write progress, anyone with `add_notes` writes new findings. Notes go on this stop even when it
+- **Event notes** (notes belong to the event, not the unit): technicians write progress, anyone with `add_notes` writes new findings. Notes go on this stop even when it
   is long released. A note can be voided with a reason by its writer or a superintendent; nothing is deleted (rule 5).
   A voided stop takes no new notes.
 - **Event history**, newest first: marked down, stage moves, place moves, ETAs, technicians, waits, notes, investigation marks,
   **actions raised**, **RCAs started** (an RCA over several stops shows under each), **marked operational** (the release), void.
   It also lists the other things done on the machine while the stop lasted (standby, parked time), since the history is
-  "everything done on the machine". The unit screen's History card shows the same list for the whole unit.
+  "everything done on the machine".
+- **Before this event**, under the event history: up to **250** earlier items of the unit (older stops, standby, parked time, notes,
+  actions), newest first, 25 shown with "Show all". The unit page no longer has a notes or history card.
 
 ## Not here yet
 

@@ -3,7 +3,7 @@
 
 import {
   NOTE_KIND_LABELS, STAGE_LABELS, addNote, assignTechnician, assignable, assignmentHours, clearInvestigation, currentStage, lineName,
-  historyOfStop, markInvestigation, notesFor, parkUnit, returnToService, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
+  historyBefore, historyOfStop, markInvestigation, notesFor, parkUnit, returnToService, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
   type Asset, type DownFlag, type HistoryItem, type LocationInterval, type NoteKind, type RepairDetails,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
@@ -184,33 +184,33 @@ export function InvestigationCard({ a, f }: { a: Asset; f: DownFlag }) {
 }
 
 /** Repair notes and comments: add one, read them newest first, void your own. */
-/** Notes on a unit; with `f`, the notes of that one stop (technician progress, new findings), new notes go on it. */
-export function NotesCard({ a, f }: { a: Asset; f?: DownFlag }) {
+/** The notes of one stop (technician progress, new findings). Notes belong to the event, not the unit (docs/event-page.md). */
+export function NotesCard({ a, f }: { a: Asset; f: DownFlag }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
-  const list = notesFor(app.notes, a.id).filter((n) => !f || n.downFlagId === f.id);
-  const may = can(app.actor, 'add_notes') && (!f || f.state === 'open' || f.state === 'released');
+  const list = notesFor(app.notes, a.id).filter((n) => n.downFlagId === f.id);
+  const may = can(app.actor, 'add_notes') && (f.state === 'open' || f.state === 'released');
   const [kind, setKind] = useState<NoteKind>('repair');
   const [text, setText] = useState('');
   const [err, setErr] = useState<string[] | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [why, setWhy] = useState('');
-  const add = () => { const r = app.runNotes(a, (ctx, notes) => addNote(ctx, notes, { kind, text, flagId: f?.id })); if (r.ok) { setText(''); setErr(null); } else setErr(r.errors); };
+  const add = () => { const r = app.runNotes(a, (ctx, notes) => addNote(ctx, notes, { kind, text, flagId: f.id })); if (r.ok) { setText(''); setErr(null); } else setErr(r.errors); };
   const doVoid = (id: string) => { const r = app.runNotes(a, (ctx, notes) => voidNote(ctx, notes, id, why)); if (r.ok) { setVoiding(null); setWhy(''); setErr(null); } else setErr(r.errors); };
   return (
     <section className="card us-notes">
-      <h3>{f ? 'Event notes' : 'Notes'}</h3>
+      <h3>Event notes</h3>
       {may ? (
         <div className="stack">
           <div className="row" role="radiogroup" aria-label="Kind of note">
             {(['repair', 'comment'] as NoteKind[]).map((k) => <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{NOTE_KIND_LABELS[k]}</button>)}
           </div>
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={kind === 'repair' ? (f ? 'Progress on the work, or a new finding' : 'What was found or done') : 'Anything the next person should know'} aria-label="Note" />
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={kind === 'repair' ? 'Progress on the work, or a new finding' : 'Anything the next person should know'} aria-label="Note" />
           <div><button className="btn primary" disabled={!text.trim()} onClick={add}>Add note</button></div>
         </div>
       ) : <p className="small muted">Technicians, supervisors, reliability engineers and superintendents add notes.</p>}
       <Errors e={err} />
-      {list.length === 0 ? <p className="small muted">{f ? 'No notes on this event yet.' : 'No notes yet.'}</p> : (
+      {list.length === 0 ? <p className="small muted">No notes on this event yet.</p> : (
         <ul className="us-notelist">
           {list.map((n) => (
             <li key={n.id} className={n.voidedAt ? 'us-voided' : ''}>
@@ -237,19 +237,26 @@ function placeOf(l: LocationInterval | undefined, lines: { id: string }[]): stri
   return l.functionalLocation ?? 'in place';
 }
 
-/** Everything that happened to the unit, newest first. */
-export function HistoryCard({ a, f }: { a: Asset; f?: DownFlag }) {
+/**
+ * The history of one event, newest first: its own steps, then (below) up to 250 earlier items of the unit from before the event.
+ * History belongs to the event page (docs/event-page.md), not the unit page.
+ */
+export function HistoryCard({ a, f }: { a: Asset; f: DownFlag }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const [all, setAll] = useState(false);
   const allItems = useMemo(() => unitHistory({
     unitId: a.id, flags: app.flags, standby: app.standby, waits: app.waits, assignments: app.assignments, notes: app.notes, lifecycle: app.ds.lifecycle, actions: app.actions, rcas: app.rcas, now: app.now,
   }), [a.id, app.flags, app.standby, app.waits, app.assignments, app.notes, app.ds.lifecycle, app.actions, app.rcas, app.now]);
-  const items = f ? historyOfStop(allItems, f, app.now) : allItems;
+  const items = historyOfStop(allItems, f, app.now);
+  const before = historyBefore(allItems, f);
+  const [allBefore, setAllBefore] = useState(false);
   const [only, setOnly] = useState<'all' | 'stops' | 'notes' | 'standby'>('all');
   const group = (k: HistoryItem['kind']) => (k === 'note' ? 'notes' : k === 'standby' || k === 'standby_end' || k === 'parked' || k === 'parked_end' ? 'standby' : 'stops');
   const picked = only === 'all' ? items : items.filter((h) => group(h.kind) === only);
   const shown = all ? picked : picked.slice(0, 40);
+  const pickedBefore = only === 'all' ? before : before.filter((h) => group(h.kind) === only);
+  const shownBefore = allBefore ? pickedBefore : pickedBefore.slice(0, 25);
   const wait = (c?: string) => app.waitKinds.find((k) => k.code === c)?.label ?? c ?? '';
   const sb = (c?: string) => app.standbyReasons.find((k) => k.code === c)?.label ?? c ?? '';
   const who = (id?: string) => (!id ? '' : id === app.actor.userId ? 'You' : app.userName(id));
@@ -278,29 +285,34 @@ export function HistoryCard({ a, f }: { a: Asset; f?: DownFlag }) {
       default: return { icon: 'OTHER', text: h.kind, tone: 'info' };
     }
   };
+  const rows = (list: HistoryItem[]) => (
+    <ol className="us-history">
+      {list.map((h, i) => {
+        const x = say(h);
+        return (
+          <li key={`${h.refId}-${h.kind}-${i}`} className={`uh-${x.tone}${h.voided ? ' us-voided' : ''}`}>
+            <span className="uh-time small muted">{siteTime(h.at, tz, true)}</span>
+            <span className="uh-icon"><FlagIcon code={x.icon} size={14} /></span>
+            <span className="uh-text">{x.text}{h.by && <span className="muted small"> · {who(h.by)}</span>}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
   return (
     <section className="card">
-      <h3>{f ? 'Event history' : 'History'}</h3>
+      <h3>Event history</h3>
       <div className="chips" role="radiogroup" aria-label="Show" style={{ marginBottom: 8 }}>
         {([['all', 'All'], ['stops', 'Stops and repairs'], ['notes', 'Notes'], ['standby', 'Standby and parked']] as const).map(([k, l]) => (
           <button key={k} type="button" className="chip" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>
         ))}
       </div>
-      {picked.length === 0 ? <p className="small muted">Nothing recorded yet.</p> : (
-        <ol className="us-history">
-          {shown.map((h, i) => {
-            const s = say(h);
-            return (
-              <li key={`${h.refId}-${h.kind}-${i}`} className={`uh-${s.tone}${h.voided ? ' us-voided' : ''}`}>
-                <span className="uh-time small muted">{siteTime(h.at, tz, true)}</span>
-                <span className="uh-icon"><FlagIcon code={s.icon} size={14} /></span>
-                <span className="uh-text">{s.text}{h.by && <span className="muted small"> · {who(h.by)}</span>}</span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {picked.length === 0 ? <p className="small muted">Nothing recorded on this event yet.</p> : rows(shown)}
       {picked.length > 40 && <button className="linklike small" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${picked.length}`}</button>}
+      <h4 style={{ marginTop: 16 }}>Before this event</h4>
+      <p className="small muted" style={{ marginTop: 0 }}>What happened to {a.unitNumber} earlier, newest first (up to {before.length >= 250 ? '250' : 'all'} items).</p>
+      {pickedBefore.length === 0 ? <p className="small muted">Nothing earlier on record.</p> : rows(shownBefore)}
+      {pickedBefore.length > 25 && <button className="linklike small" onClick={() => setAllBefore(!allBefore)}>{allBefore ? 'Show less' : `Show all ${pickedBefore.length}`}</button>}
     </section>
   );
 }

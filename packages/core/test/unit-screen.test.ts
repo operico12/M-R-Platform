@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { changeStage, clearInvestigation, flagDown, markInvestigation, release, setRepairDetails, voidFlag } from '../src/flags.js';
 import { addNote, assignTechnician, assignable, assignmentHours, settleAssignments, unassignTechnician, voidNote, type Assignment, type UnitContext, type UnitNote } from '../src/unit-notes.js';
-import { historyOfStop, unitHistory } from '../src/unit-history.js';
+import { historyBefore, historyOfStop, unitHistory } from '../src/unit-history.js';
 import { rcaFlagIds, type ImprovementAction, type Rca } from '../src/improve.js';
 import { pageForRoute } from '../src/menu.js';
 import type { Role } from '../src/types.js';
-import { L, Store, actor, truck } from './helpers.js';
+import { L, Store, actor, fixtureFlag, truck } from './helpers.js';
 
 const T = truck('ht1');
 let n = 0;
@@ -77,8 +77,9 @@ describe('notes', () => {
     expect(r.records[0]).toMatchObject({ kind: 'repair', text: 'Found hose chafed', downFlagId: s.open.id, by: 'technician-1' });
     expect(addNote(uctx(s, L('2026-10-26 09:00'), 'technician'), [], { kind: 'comment', text: '  ' }).ok).toBe(false);
     expect(addNote(uctx(s, L('2026-10-26 09:00'), 'viewer'), [], { kind: 'comment', text: 'hi' }).ok).toBe(false);
-    const up = addNote({ ...uctx(s, L('2026-10-26 09:00')), unitFlags: [] }, [], { kind: 'comment', text: 'Running well' });
-    expect(up.ok && up.records[0]!.downFlagId).toBeUndefined();
+    // Notes belong to a stop: with no stop to put it on, a note is refused.
+    expect(addNote({ ...uctx(s, L('2026-10-26 09:00')), unitFlags: [] }, [], { kind: 'comment', text: 'Running well' }))
+      .toEqual({ ok: false, errors: ['Notes are written on a stop. Open the stop and add the note there.'] });
   });
 
   it('only the writer or a superintendent voids a note, with a reason; it is kept', () => {
@@ -165,14 +166,13 @@ describe('events: notes, history and RCAs per stop', () => {
     return s;
   };
 
-  it('puts a note on a past stop when asked, and on the open stop otherwise', () => {
+  it('puts a note on a past stop when asked, on the open stop otherwise, and refuses when there is no stop', () => {
     const s = rel();
     const flag = s.flags[0]!;
     const r = addNote(uctx(s, after), [], { kind: 'repair', text: 'Hose replaced, tested at pressure', flagId: flag.id });
     expect(r.ok && r.records[0]!.downFlagId).toBe(flag.id);
-    // no flagId and no open stop: the note stays on the unit alone
-    const r2 = addNote(uctx(s, after), [], { kind: 'comment', text: 'Washed' });
-    expect(r2.ok && r2.records[0]!.downFlagId).toBeUndefined();
+    // no flagId and no open stop: refused, a note is written on a stop
+    expect(addNote(uctx(s, after), [], { kind: 'comment', text: 'Washed' }).ok).toBe(false);
   });
 
   it('refuses a stop that is not this unit’s, or that was voided', () => {
@@ -204,6 +204,22 @@ describe('events: notes, history and RCAs per stop', () => {
     const kinds = historyOfStop(items, flag, after).map((i) => `${i.kind}:${i.refId}`);
     expect(kinds).toContain('standby:s1');
     expect(kinds).not.toContain('standby:s2');
+  });
+
+  it('lists up to 250 older items of the unit before a stop, newest first, without the stop’s own', () => {
+    const s = rel();
+    const flag = s.flags[0]!;
+    // an earlier stop on the same unit, released the day before
+    const old = fixtureFlag({ id: 'old', unitId: T.id, type: 'unscheduled', start: L('2026-10-24 08:00'), end: L('2026-10-24 12:00') });
+    const items = unitHistory({ unitId: T.id, flags: [old, flag], now: after });
+    const before = historyBefore(items, flag);
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.every((i) => i.flagId === 'old')).toBe(true);
+    expect(before[0]!.kind).toBe('release');
+    expect(before.map((i) => Date.parse(i.at))).toEqual([...before.map((i) => Date.parse(i.at))].sort((a, b) => b - a));
+    expect(historyBefore(items, flag, 2)).toHaveLength(2);
+    // nothing earlier than the unit's first stop
+    expect(historyBefore(unitHistory({ unitId: T.id, flags: [flag], now: after }), flag)).toEqual([]);
   });
 
   it('keeps only the unit’s own stops from a new-RCA link', () => {

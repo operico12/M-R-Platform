@@ -63,8 +63,9 @@ const entry = (ctx: { now: Iso; actor: Actor }, action: string, entity: 'unit_no
 // ---------- notes ----------
 
 /**
- * A note goes on the stop named by `flagId` (an event page: the stop can be a past one), else on the unit's open stop,
- * else on the unit alone. A stop that is not this unit's, or was voided or never confirmed, is refused.
+ * Notes belong to a stop (Ope, 2 Dec 2026: "the notes should be tied to event not unit"). A note goes on the stop named by
+ * `flagId` (an event page; it can be a past stop), else on the unit's open stop. With neither, it is refused. A stop that is not
+ * this unit's, or was voided or never confirmed, is refused.
  */
 export function addNote(ctx: UnitContext, notes: UnitNote[], input: { kind: NoteKind; text: string; flagId?: string }): Res<UnitNote> {
   if (!can(ctx.actor, 'add_notes')) return fail('Your role cannot add notes.');
@@ -78,6 +79,8 @@ export function addNote(ctx: UnitContext, notes: UnitNote[], input: { kind: Note
     f = ctx.unitFlags.find((x) => x.id === input.flagId);
     if (!f) e.push('That stop is not on this unit.');
     else if (f.state !== 'open' && f.state !== 'released') e.push('Notes go on a stop that is open or released.');
+  } else if (!f) {
+    e.push('Notes are written on a stop. Open the stop and add the note there.');
   }
   if (e.length) return fail(...e);
   const n: UnitNote = {
