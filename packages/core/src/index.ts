@@ -4,6 +4,7 @@ export * from './time.js';
 export * from './permissions.js';
 export * from './flags.js';
 export * from './kpis.js';
+export * from './oee.js';
 export * from './alerts.js';
 export * from './synth/generate.js';
 export * from './imports.js';

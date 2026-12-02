@@ -6,6 +6,7 @@
 
 import type { FlagRulesConfig } from './config.js';
 import { HOUR_MS, ms, overlapHours, splitForReporting, toIso, type ShiftCalendar } from './time.js';
+import { oeeAvailability, uptimeHours } from './oee.js';
 import { standbyHoursFor, type StandbyFlag } from './standby.js';
 import type { Asset, AssetLifecycleInterval, DownFlag, Iso, LocationKind, ShopLine, ShopLineClosure, SmuReading, Stage } from './types.js';
 
@@ -183,6 +184,10 @@ export interface KpiResult {
   utilisation: number | null;
   /** KPI-045: standby h from standby flags, while available. */
   recordedStandbyHours: number;
+  /** KPI-048: calendar h − (idle h + total downtime h). Idle h = recorded standby h. */
+  uptimeHours: number;
+  /** KPI-049: uptime ÷ (calendar h − idle h). */
+  oeeAvailability: number | null;
   /** KPI-044: (available h − standby h) ÷ available h. */
   utilisationTime: number | null;
   effectiveUtilisation: number | null;
@@ -317,6 +322,8 @@ export function computeKpis(input: KpiInput, p: Period): KpiResult {
     pa: ratio(avail, cal),
     utilisation: ratio(op, smuAvail),
     recordedStandbyHours: recStandby,
+    uptimeHours: uptimeHours(cal, recStandby, down),
+    oeeAvailability: oeeAvailability(cal, recStandby, down),
     utilisationTime: ratio(Math.max(0, avail - recStandby), avail),
     effectiveUtilisation: ratio(op, smuCal),
     mechanicalAvailability: ratio(op, op + down),
