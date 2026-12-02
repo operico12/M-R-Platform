@@ -9,6 +9,7 @@ import {
 } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagIcon } from '../components/FlagIcon';
+import { FlagSheet } from '../components/FlagSheet';
 import { fmtHours, hoursSince, locationLabel, siteTime, unitStatus } from '../format';
 import { useApp } from '../store';
 
@@ -49,6 +50,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const waitLabel = (code: string) => app.waitKinds.find((x) => x.code === code)?.label ?? code;
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
+  // Clicking a unit opens its flag sheet (Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want"); the unit page is a link in it.
+  const [sheet, setSheet] = useState<Asset | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -112,7 +115,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     .map(([k, n]) => ({ key: k, sub: k.slice(g.length + 1) as BoardSub, n }))
     .sort((x, y) => y.n - x.n || BOARD_SUB_LABELS[x.sub].localeCompare(BOARD_SUB_LABELS[y.sub]));
   // A click opens the unit's own screen (docs/unit-screen.md); flag down and updates are there.
-  const pick = (a: Asset) => { if (!tv) location.hash = `#/unit/${a.id}`; };
+  const pick = (a: Asset) => { if (!tv) setSheet(a); };
   const hrs = (iso?: string | null) => (iso ? fmtHours(hoursSince(iso, app.now)) : '');
   const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : '');
   const groups = GROUPS;
@@ -359,6 +362,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </p>
       )}
 
+      {sheet && <FlagSheet asset={sheet} onClose={() => setSheet(null)} />}
     </div>
   );
 }

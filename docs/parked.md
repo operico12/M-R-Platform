@@ -14,9 +14,10 @@ Until now the app had no way to change it, so a unit parked in the data stayed p
 
 ## Park and return to service
 
-- **Return to service**: on the board, the Parked line in the Flags column has a **Return to service** button. On the unit page the
-  header has **Return to service** (with an optional note). It ends the parked period now and starts an active one.
-- **Park unit** (unit page header): needs a reason. Starts a parked period now.
+- **Return to service**: on the board, the Parked line in the Flags column has a **Return to service** button, and the unit's flag
+  sheet has it too (with an optional note). It ends the parked period now and starts an active one.
+- **Park the unit**: a flag in the unit's flag sheet (Ope, 2 Dec 2026: "park unit should be a flag for operational unit, not on the main
+  page"), not on the unit page. Needs a reason. Starts a parked period now.
 - Both can be back-dated up to 7 days in the command (not in the screens yet), never into the future, never before the
   current period began. Parking an already parked unit, or returning one that is not parked, is refused.
 - Nothing is deleted (rule 5): each period stays as an effective-dated row (`asset_attributes`), and each change goes to the
@@ -28,9 +29,9 @@ Until now the app had no way to change it, so a unit parked in the data stayed p
 ## Raising flags on operational units
 
 Ope, 2 Dec 2026: "i like the previous style where you can mark as down and if you need to add flags you need to open unit to do that".
-The board rows no longer have a Flag button (it was added on 2 Dec and taken out the same day). To raise a flag on an operational
-unit, open the unit and press **Flag down**. On an operational unit the sheet shows the standby reasons (waiting operator, break
-time, shift change ...) open by default, with the down form below.
+The board rows have no Flag button (it was added on 2 Dec and taken out the same day). Clicking a unit opens its flag sheet. On an
+operational unit the sheet shows the standby reasons (waiting operator, break time, shift change ...) open by default, the Park box,
+and **Mark unit down** on its own button.
 
 Ending one is still a single press on the board: **End** on a standby flag or wait tag, **Return to service** on Parked
 (docs/standby.md).

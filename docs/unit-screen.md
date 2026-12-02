@@ -15,27 +15,33 @@ tested in `test/unit-screen.test.ts`. Screen: `apps/web/src/screens/Units.tsx` (
 
 ## Opening it
 
-Clicking a row on the status board opens the unit screen (`#/unit/<id>`) instead of the side sheet.
-The flag sheet still opens from the screen's "Flag down" or "Update flag" button. On a TV board nothing opens.
+Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want, like it was before". Clicking a row on the status
+board opens the unit's **flag sheet** (the side panel). The unit page (`#/unit/<id>`) is the sheet's **Open unit page** link. On a
+TV board nothing opens. The End and Return to service buttons in a row do not open the sheet.
 
-## What the screen shows
+## The flag sheet: flags depend on the unit's status
 
-Ope, 2 Dec 2026: the Down flags table goes to the top of the page; notes, history and repair details are not on the
-unit page but on each stop (docs/event-page.md): "if i need to see current notes or repair details for a unit i open the
-most recent down where the machine has not been released. the notes should be tied to event not unit."
+- **Operational unit**: the **standby flags** (shift change, break, waiting for an operator, ...), a **Park the unit** box
+  (docs/parked.md), and a **Mark unit down** button on its own. The down form opens only when that button is pressed.
+- **Down unit**: the stop's stage, location and ETA, and the **waiting flags** (parts or materials, management decision,
+  technician, tow, ...), open by default. Mark operational (release) is here too.
 
-1. **Header**: unit, model, fleet, status (Unscheduled, Scheduled or Operational), time down or up, and the
-   buttons the person's role allows: Park unit or Return to service, Flag down or Update flag, Raise action, Start RCA.
-   Raising a flag on an operational unit (standby, down) is done from here: open the unit, then Flag down. The standby
-   reasons are open in the sheet.
-2. **Down flags** (first table): every stop, newest first, with a tick box to raise one RCA over several. Clicking a
-   stop opens that event. A box above the table links to **the current stop** (the most recent one not released);
-   an up unit shows when it came back and from what.
-3. Below it, as before: SMU reading, KPIs for the last 28 days, the 7-day timeline, open work orders, components
-   and condition.
+## What the unit page shows
+
+Ope, 2 Dec 2026: stats first, then the last 7 days, then the events; notes, repair details and history are not on the unit page but
+on each event (docs/event-page.md): "if i need to see current notes or repair details for a unit i open the most recent down where
+the machine has not been released. the notes should be tied to event not unit." Raising an RCA is only done on the event page.
+
+1. **Header**: unit, model, fleet, status, time down or up, and **Flag down** or **Update flag** (opens the sheet), **Raise action**.
+   There is no Start RCA and no Park button here.
+2. A box linking to **the current stop** (most recent, not released); for an up unit, when it came back and from what.
+3. **Stats**: SMU reading and the 28-day KPIs (PA, utilisation, MTBF, MTTR, mean downtime), with the fleet beside each.
+4. **Last 7 days** timeline.
+5. **Events**: every stop, newest first. Clicking one opens that event.
+6. Open work orders, components and condition.
 
 On the **event** (`#/event/<id>`): the stop, repair details, assigned technicians, the investigation mark, the **event
-notes**, and the **history** of the event with up to 250 earlier items of the unit below it.
+notes**, the **history** of the event with up to 250 earlier items of the unit below it, and **Raise RCA**.
 
 ## Notes
 
