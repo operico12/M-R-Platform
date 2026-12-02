@@ -12,6 +12,7 @@ export type Action =
   | 'update_stage'
   | 'set_clear_flag'
   | 'set_standby'
+  | 'set_lifecycle'
   | 'set_waits'
   | 'assign_technicians'
   | 'mark_investigation'
@@ -63,6 +64,8 @@ const MATRIX: Record<Action, Partial<Record<Role, Permission>>> = {
   assign_technicians: { supervisor: 'area', reliability_engineer: 'yes', superintendent: 'yes' },
   // docs/unit-screen.md: marking a stop for investigation follows raising actions.
   mark_investigation: { supervisor: 'yes', reliability_engineer: 'yes', superintendent: 'yes' },
+  // docs/parked.md: parking a unit, or returning it to service, is a supervisor's call.
+  set_lifecycle: { supervisor: 'yes', reliability_engineer: 'yes', superintendent: 'yes' },
   set_standby: { technician: 'yes', supervisor: 'yes', reliability_engineer: 'yes', superintendent: 'yes' },
   // Wait tags (docs/wait-tags.md): follows update_stage.
   set_waits: { technician: 'area', supervisor: 'area', reliability_engineer: 'yes', superintendent: 'yes' },
@@ -130,6 +133,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   update_stage: 'Update repair stage',
   set_clear_flag: 'Set or clear down flags',
   set_standby: 'Raise or end standby flags',
+  set_lifecycle: 'Park a unit or return it to service',
   set_waits: 'Raise or end wait tags on a down unit',
   assign_technicians: 'Assign technicians to a down unit',
   mark_investigation: 'Mark a stop for investigation',

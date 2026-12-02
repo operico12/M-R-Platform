@@ -42,3 +42,4 @@ export * from './shop-lines.js';
 export * from './unit-notes.js';
 export * from './unit-history.js';
 export * from './fleet-history.js';
+export * from './lifecycle.js';

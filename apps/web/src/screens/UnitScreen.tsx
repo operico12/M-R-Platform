@@ -3,7 +3,7 @@
 
 import {
   NOTE_KIND_LABELS, STAGE_LABELS, addNote, assignTechnician, assignable, assignmentHours, clearInvestigation, currentStage, lineName,
-  historyOfStop, markInvestigation, notesFor, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
+  historyOfStop, markInvestigation, notesFor, parkUnit, returnToService, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
   type Asset, type DownFlag, type HistoryItem, type LocationInterval, type NoteKind, type RepairDetails,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
@@ -304,3 +304,29 @@ export function HistoryCard({ a, f }: { a: Asset; f?: DownFlag }) {
     </section>
   );
 }
+
+/** Park a unit, or return it to service (docs/parked.md). For supervisors and up. */
+export function ParkControl({ a }: { a: Asset }) {
+  const app = useApp();
+  const parked = unitIsParked(app.ds.lifecycle, a.id, app.now);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string[] | null>(null);
+  if (!can(app.actor, 'set_lifecycle', a.fleet)) return null;
+  const go = () => {
+    const r = app.runLifecycle(a, (c) => (parked ? returnToService(c, { reason }) : parkUnit(c, { reason })));
+    if (r.ok) { setOpen(false); setReason(''); setErr(null); } else setErr(r.errors);
+  };
+  if (!open) return <button className="btn" onClick={() => setOpen(true)}>{parked ? 'Return to service' : 'Park unit'}</button>;
+  return (
+    <span className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={parked ? 'Note (optional)' : 'Why it is parked'} aria-label={parked ? 'Note' : 'Why it is parked'} maxLength={300} autoFocus />
+      <button className="btn primary" disabled={!parked && !reason.trim()} onClick={go}>{parked ? 'Return to service' : 'Park'}</button>
+      <button className="linklike small" onClick={() => { setOpen(false); setErr(null); }}>Cancel</button>
+      <Errors e={err} />
+    </span>
+  );
+}
+
+const unitIsParked = (lifecycle: { assetId: string; status: string; start: string; end: string | null }[], unitId: string, now: string) =>
+  lifecycle.some((l) => l.assetId === unitId && l.status !== 'active' && Date.parse(l.start) <= Date.parse(now) && (!l.end || Date.parse(now) < Date.parse(l.end)));

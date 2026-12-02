@@ -113,7 +113,7 @@ function StandbyPanel({ asset, onDone }: { asset: Asset; onDone: () => void }) {
   }
   if (!allowed) return null;
   return (
-    <details className="standby-panel">
+    <details className="standby-panel" open>
       <summary>Available but not in use? Start standby</summary>
       <div className="chips" role="group" aria-label="Standby reason" style={{ margin: '8px 0' }}>
         {app.standbyReasons.map((x) => (
