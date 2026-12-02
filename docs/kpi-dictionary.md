@@ -25,6 +25,12 @@ flag intervals and SMU readings; nothing is typed in. Fleet figures are ratios o
 | KPI-044 | Utilisation (time) | (available h − standby h) ÷ available h | From standby flags (docs/standby.md). A unit is in use unless a standby flag or a down flag says otherwise. Standby only counts while the unit is available: time it overlaps a counting down flag, or parked time, is left out. Overlapping standby flags on one unit count once. Voided standby never counts. Shown next to KPI-002 (hour meter); a gap between the two points to missing flags or readings. |
 | KPI-045 | Standby hours | Σ standby h, by reason and by kind (operating delay or standby) | Same counting rules as KPI-044. |
 | KPI-046 | Wait hours | By kind: Σ wait tag h, clipped to the period and now. Down time waiting: h with at least one wait tag open; share = that ÷ down h of the same flags | docs/wait-tags.md. Tags of different kinds can overlap; each counts in full by kind, once in down time waiting. Never added into down time or PA. |
+| KPI-047 | Total downtime | scheduled down h + unscheduled down h | The same hours as KPI-001 uses. Standby is never downtime. Code: `KpiResult.downHours`. |
+| KPI-048 | Uptime | calendar h − (idle h + total downtime h) | Idle h = standby hours from standby flags (KPI-045). Never below 0. Code: `uptimeHours` in `oee.ts`. |
+| KPI-049 | Availability (OEE) | uptime h ÷ (calendar h − idle h) × 100 | Idle time is taken out of the denominator, so this reads higher than PA (KPI-001), which does not deduct standby. Empty when the whole period is idle. Code: `oeeAvailability`. |
+| KPI-050 | Performance efficiency | actual production rate ÷ best production rate × 100 | Rates in units per hour (t/h for haul trucks and plant). Best rate is a setting per model or equipment, never a typed result. Empty when the best rate is 0 or missing. Production is not captured yet (no tonnage feed in phase 1a), so the function exists and the screens do not show it. Code: `performanceEfficiency`. |
+| KPI-051 | Quality rate | (units produced − defective units) ÷ units produced × 100 | Same data gap as KPI-050. Empty when nothing was produced or defective exceeds produced. Code: `qualityRate`. |
+| KPI-052 | Overall equipment effectiveness (OEE) | availability (KPI-049) × performance efficiency (KPI-050) × quality rate (KPI-051) | Empty unless all three exist. Code: `oee`. |
 
 ## Work and PM, tier 2 (phase 2, plan 3.3 tier 2 table)
 
@@ -87,6 +93,8 @@ in place of SMU. Process delays and idle installed spares never count as mainten
 
 ## Worked examples encoded as tests
 
+- KPI-047 to KPI-049, one 168 h week: scheduled down 10 h, unscheduled down 14 h (total downtime 24 h), idle 12 h. Uptime = 168 − (12 + 24) = 132 h. Availability (OEE) = 132 ÷ (168 − 12) = 84.6%; PA over the same week = (168 − 24) ÷ 168 = 85.7%.
+- KPI-050 to KPI-052: actual 320 t/h against a best of 400 t/h → 80.0%. 9,500 produced, 475 defective → 95.0%. OEE = 84.6% × 80.0% × 95.0% = 64.3%.
 - KPI-033 and KPI-034, duty and standby pumps (1 of 2), one week: duty pump down 6 h → duty 96.4%, circuit 100%, nothing lost; standby also down 2 h inside those 6 h → circuit 98.8%, 2 h × rate lost.
 - KPI-037 and KPI-038: conveyor stopped 3 h by a full stockpile at 1,000 t/h → availability 100%, process delay 3 h, 3,000 t lost against "Bins or stockpile full".
 - KPI-039 to KPI-041, a wet plant shutdown planned 06:00 to 18:00 (12 h), started 06:30 and ended 20:30 (14 h): 116.7% of plan, overrun 2 h, late start 30 min. Ten work orders in scope at the freeze, two added after it, one taken out: scope 11, work added 2 ÷ 9 = 22.2%; nine closed → completion 9 ÷ 11 = 81.8%.

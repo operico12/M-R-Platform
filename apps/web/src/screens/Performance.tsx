@@ -13,6 +13,7 @@ const FORMULAS: Record<string, string> = {
   pa: 'PA = (calendar h − maintenance downtime h) ÷ calendar h. Standby is not deducted.',
   util: 'Utilisation = operating h (SMU) ÷ available h. SMU includes idle time.',
   utilTime: 'Utilisation (time) = (available h − standby h) ÷ available h, from standby flags (KPI-044). In use unless a flag says otherwise.',
+  oeeAvail: 'Availability (OEE) = uptime h ÷ (calendar h − idle h), KPI-049. Uptime = calendar h − (idle h + total downtime h). Idle h = standby flags. PA does not deduct idle time.',
   mtbf: 'MTBF = operating h ÷ failures. A failure is an unscheduled event of at least 15 min (A7 R9, D1).',
   mttr: 'MTTR = time In repair ÷ repairs.',
   mdt: 'Mean downtime = unscheduled downtime h ÷ failures. Includes waiting for parts, labour or a line.',
@@ -71,6 +72,7 @@ export function Performance() {
         <Kpi id="pa" label="Physical availability" v={fmtPct(last.k.pa)} d={delta(last.k.pa, prev.k.pa)} rag={coreRag('pa', last.k.pa, app.targetOf('pa'))} target={`Target ${fmtPct(TARGETS.pa, 0)}`} />
         <Kpi id="util" label="Utilisation" v={fmtPct(last.k.utilisation)} d={delta(last.k.utilisation, prev.k.utilisation)} rag={coreRag('utilisation', last.k.utilisation, app.targetOf('utilisation'))} target={`Target ${fmtPct(TARGETS.utilisation, 0)}`} />
         <Kpi id="utilTime" label="Utilisation (time)" v={fmtPct(last.k.utilisationTime)} d={`${delta(last.k.utilisationTime, prev.k.utilisationTime)} · standby ${fmtHours(last.k.recordedStandbyHours)}`} />
+        <Kpi id="oeeAvail" label="Availability (OEE)" v={fmtPct(last.k.oeeAvailability)} d={`Uptime ${fmtHours(last.k.uptimeHours)} · down ${fmtHours(last.k.downHours)} · idle ${fmtHours(last.k.recordedStandbyHours)}`} />
         <Kpi id="mtbf" label="MTBF (op. h)" v={fmtNum(last.k.mtbf, 0)} d={`${last.k.failures} failures, ${last.k.minorStops} minor stops`} />
         <Kpi id="mttr" label="MTTR" v={fmtHours(last.k.mttr)} d={`${last.k.repairs} repairs`} flag={unsettled('mttrDenominator')?.question} />
         <Kpi id="mdt" label="Mean downtime" v={fmtHours(last.k.meanDowntime)} d={`Gap to MTTR = logistics: ${fmtHours((last.k.meanDowntime ?? 0) - (last.k.mttr ?? 0))}`} flag={unsettled('meanDowntime')?.question} />

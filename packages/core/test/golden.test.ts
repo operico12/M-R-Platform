@@ -69,6 +69,10 @@ describe('KPI-044 and KPI-045 worked example: the plan 3.2 shift with standby fl
     expect(minutes(b.byKind.standby)).toBe(60);
     expect(b.byReason.WEATHER).toBeUndefined();
   });
+  it('KPI-048 and KPI-049: 12 h − (1.667 idle + 4.5 down) = 5.833 h uptime; ÷ (12 − 1.667) = 56.5%', () => {
+    expect(round(k.uptimeHours, 3)).toBe(5.833);
+    expect(round(k.oeeAvailability, 3)).toBe(0.565);
+  });
   it('no standby flags: utilisation (time) is 100% of available time', () => {
     expect(computeKpis({ assets: [t], flags, smu: [], rules: DEFAULT_FLAG_RULES, now }, p).utilisationTime).toBe(1);
   });
