@@ -139,7 +139,7 @@ function Shell() {
               <label>
                 Viewing as (demo)
                 <select value={app.actor.role} onChange={(e) => app.setRole(e.target.value as Role)}>
-                  {ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}
+                  {ROLES.map(([r, l]) => <option key={r} value={r}>{r === 'admin' && app.accessSettings.testMode ? `${l} (full access)` : l}</option>)}
                 </select>
               </label>
             ) : (
