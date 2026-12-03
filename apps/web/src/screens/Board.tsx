@@ -7,7 +7,7 @@ import {
   currentStage, downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlagIcon } from '../components/FlagIcon';
 import { fmtHours, hoursSince, locationLabel, siteTime, unitStatus } from '../format';
 import { useApp } from '../store';
@@ -34,12 +34,15 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const [filter, setFilterState] = useState<BoardFilter>(() => boardFilterFromQuery(query));
-  const setFilter = (f: BoardFilter) => {
-    setFilterState(f);
-    const q = boardFilterToQuery(f);
+  // Equipment type (the unit's fleet: haul trucks, dozers, graders, drills ...), chosen above the models (Ope, 3 Dec 2026).
+  const [type, setTypeState] = useState<string>(() => new URLSearchParams(query).get('type') ?? '');
+  const sync = (f: BoardFilter, t: string) => {
+    const parts = [boardFilterToQuery(f), t ? `type=${encodeURIComponent(t)}` : ''].filter(Boolean).join('&');
     // replaceState: a filtered board can be shared or reloaded without filling the back button.
-    window.history.replaceState(null, '', `#/${tv ? 'tv' : 'board'}${q ? `?${q}` : ''}`);
+    window.history.replaceState(null, '', `#/${tv ? 'tv' : 'board'}${parts ? `?${parts}` : ''}`);
   };
+  const setFilter = (f: BoardFilter) => { setFilterState(f); sync(f, type); };
+  const setType = (t: string) => { setTypeState(t); const f = { ...filter, models: [] }; setFilterState(f); sync(f, t); };
 
   const alerts = useMemo(
     () => activeAlerts({ assets: app.ds.assets, flags: app.flags, smu: app.ds.smu, rules: app.rules, calendar: app.ds.calendar, now: app.now }),
@@ -50,7 +53,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
 
-  const rows = useMemo<Row[]>(() => {
+  const allRows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
     for (const r of app.ds.smu) lastReading.set(r.unitId, r.at);
     return app.ds.assets.map((a) => {
@@ -77,6 +80,12 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     });
   }, [app.ds, app.flags, app.now, app.standby, app.standbyReasons, app.waits, app.waitKinds, alerts]);
 
+  const rows = useMemo(() => (type ? allRows.filter((r) => r.a.fleet === type) : allRows), [allRows, type]);
+  const types = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of allRows) m.set(r.a.fleet, (m.get(r.a.fleet) ?? 0) + 1);
+    return [...m].sort((x, y) => x[0].localeCompare(y[0]));
+  }, [allRows]);
   const counts = boardCounts(rows, filter);
   const total = Object.values(counts.groups).reduce((s, n) => s + n, 0);
   const shown = filterBoard(rows, filter);
@@ -227,16 +236,28 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const tableRows = [...inGroup('unsched'), ...inGroup('sched'), ...inGroup('operational')];
   const allSubs = groups.flatMap((g) => subsOf(g.group).map((x) => ({ ...x, group: g.group })));
 
+  if (tv) return <TvWall rows={rows} title={type || 'All equipment'} counts={counts.groups} now={app.now} tz={tz} hideParked={new URLSearchParams(query).get('parked') === '0'} />;
+
   return (
     <div className="board">
       <div className="page-head">
-        <h2>Fleet status · Haul trucks</h2>
+        <h2>Fleet status · {type || 'All equipment'}</h2>
         <div className="trust">
           <span>Site time {siteTime(app.now, tz)}</span>
           <span>Last sync {siteTime(app.lastSync, tz, true)}</span>
           <span>Data: synthetic fleet</span>
         </div>
+        <a className="btn" href={`#/tv${type ? `?type=${encodeURIComponent(type)}` : ''}`} title="Full-screen wall for the shop TV: every unit on one screen, no scrolling">📺 TV mode</a>
       </div>
+
+      {types.length > 0 && (
+        <div className="bmodels" role="group" aria-label="Equipment type" style={{ marginBottom: 8 }}>
+          <button type="button" className="bchip" aria-pressed={type === ''} onClick={() => setType('')}>All equipment <span className="muted">{allRows.length}</span></button>
+          {types.map(([t, n]) => (
+            <button key={t} type="button" className="bchip" aria-pressed={type === t} onClick={() => setType(t)}>{t} <span className="muted">{n}</span></button>
+          ))}
+        </div>
+      )}
 
       {total > 0 && (
         <div className="fleetbar" role="img" aria-label={bar.filter((b) => b.n > 0).map((b) => `${b.n} ${b.word}`).join(', ')}>
@@ -361,6 +382,83 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </p>
       )}
 
+    </div>
+  );
+}
+
+
+// ---------- TV wall (Ope, 3 Dec 2026) ----------
+// One screen, no scrolling: every unit is a coloured tile grouped by model, and the wall scales itself to fit the screen
+// so anybody passing the shop can see which unit is on and off. Reached from the board's TV button (#/tv); Esc or the corner link goes back.
+
+function TvWall({ rows, title, counts, now, tz, hideParked }: { rows: Row[]; title: string; counts: Record<BoardGroup, number>; now: string; tz: string; hideParked: boolean }) {
+  const app = useApp();
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const shownRows = hideParked ? rows.filter((r) => !r.parked) : rows;
+  const groups = useMemo(() => {
+    const m = new Map<string, Row[]>();
+    for (const r of shownRows) m.set(r.model, [...(m.get(r.model) ?? []), r]);
+    return [...m].sort((x, y) => x[0].localeCompare(y[0])).map(([model, list]) => ({ model, list: list.sort((x, y) => x.unitNumber.localeCompare(y.unitNumber, undefined, { numeric: true })) }));
+  }, [shownRows]);
+  // Scale the wall until all of it fits the screen: grow while there is room, shrink when there is not.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const o = outer.current; const i = inner.current;
+      if (!o || !i) return;
+      const W = o.clientWidth - 32; const H = o.clientHeight - 24;
+      let k = 2.2;
+      for (; k > 0.2; k -= 0.04) {
+        i.style.width = `${W / k}px`; i.style.transform = `scale(${k})`;
+        if (i.offsetHeight * k <= H) break;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (outer.current) ro.observe(outer.current);
+    return () => ro.disconnect();
+  }, [groups]);
+  useLayoutEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') window.location.hash = '#/board'; };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+  const word = (r: Row) => (r.group === 'unsched' ? 'Unscheduled' : r.group === 'sched' ? 'Scheduled' : r.parked ? 'Parked' : r.standby ? 'Ops delay' : 'Operational');
+  const cls = (r: Row) => (r.group === 'unsched' ? 'tvt-un' : r.group === 'sched' ? 'tvt-sc' : r.parked ? 'tvt-pk' : r.standby ? 'tvt-sb' : 'tvt-op');
+  const sub = (r: Row) => {
+    if (r.flag) { const st = currentStage(r.flag); return `${r.flag.reasonCode}${st ? ` · ${STAGE_LABELS[st.stage]}` : ''}`; }
+    if (r.standby) return app.standbyReasons.find((x) => x.code === r.standby!.reasonCode)?.label ?? r.standby.reasonCode;
+    return r.parked ? 'Parked' : 'In use';
+  };
+  const hrs = (r: Row) => { const t = r.flag ? r.since ?? r.flag.start : r.standby ? r.standby.start : r.since; return t ? `${hoursSince(t, now).toFixed(1)} hr` : ''; };
+  const up = counts.operational; const down = counts.unsched + counts.sched;
+  return (
+    <div className="tvwall">
+      <header className="tvhead">
+        <h1>{title}</h1>
+        <span className="tvcount tvc-op">{up} operational</span>
+        <span className="tvcount tvc-sc">{counts.sched} scheduled</span>
+        <span className="tvcount tvc-un">{counts.unsched} unscheduled</span>
+        <span className="tvmuted">{up + down} units · {siteTime(now, tz)}</span>
+        <a className="tvexit" href="#/board" title="Back to the board (Esc)">✕</a>
+      </header>
+      <div className="tvfit" ref={outer}>
+        <div className="tvinner" ref={inner}>
+          {groups.map((g) => (
+            <section key={g.model} className="tvgroup">
+              <h2>{g.model} <span>({g.list.length})</span></h2>
+              <div className="tvtiles">
+                {g.list.map((r) => (
+                  <div key={r.unitId} className={`tvt ${cls(r)}`}>
+                    <div className="tvt-top"><strong>{r.unitNumber}</strong><span>{word(r)}</span></div>
+                    <div className="tvt-bot"><span>{sub(r)}</span><span>{hrs(r)}</span></div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

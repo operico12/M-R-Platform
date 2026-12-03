@@ -75,3 +75,14 @@ under that flag's status and its row is tagged Parked. Parked time still leaves 
 - The filter is kept in the address (`#/board?status=unsched,sched&sub=unsched:waiting_parts&model=793F&q=brake`), so a filtered board can be
   shared or reloaded. The address is replaced, not pushed, so typing does not fill the back button.
 - Old links with `status=run`, `standby`, `parked` or `down` still work: they open Operational or Unscheduled down.
+
+## Equipment type and the TV wall (Ope, 3 Dec 2026)
+
+- **Equipment type** chips sit above the status tiles (All equipment, then each fleet: haul trucks, dozers, graders, drills and so on,
+  with counts). The choice is the unit's fleet, kept in the link as `type=`; the model chips and the counts follow it. The title shows
+  the type, not "Haul trucks".
+- **TV mode** is the 📺 button on the board (it opens `#/tv`, the same board, no separate page to build). It is a wall for the shop
+  screen: every unit is a coloured tile grouped by model (green operational, blue scheduled down, red unscheduled down, amber ops delay
+  or standby, grey parked) with its status, reason and stage, and hours in that state. The wall scales itself to fit the screen, so a TV
+  that cannot scroll shows every unit at once. `?type=` limits it to one type and `?parked=0` hides parked units. Esc or the corner ✕ goes
+  back. Nothing on the wall is clickable. No KPI changes.
