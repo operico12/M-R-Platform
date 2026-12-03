@@ -9,22 +9,29 @@ import {
 import { useMemo, useState } from 'react';
 import { CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { fmtHours, fmtPct, siteTime } from '../format';
+import { HeatmapView, LevelsView, ModesView, TopTen, TrendsView } from './AnalysisViews';
 import { useApp } from '../store';
 
-type View = 'jack' | 'actors' | 'repeats' | 'coding';
-const VIEWS: Array<[View, string]> = [['jack', 'Jack-knife'], ['actors', 'Bad actors'], ['repeats', 'Repeat failures'], ['coding', 'Coding quality']];
+type View = 'trends' | 'jack' | 'jackother' | 'pareto' | 'heat' | 'modes' | 'top' | 'actors' | 'repeats' | 'coding';
+const VIEWS: Array<[View, string]> = [['trends', 'Trends'], ['jack', 'Jack-knife'], ['pareto', 'Pareto levels'], ['heat', 'Heatmap'], ['modes', 'Failure modes'], ['top', 'Top 10'], ['actors', 'Bad actors'], ['repeats', 'Repeat failures'], ['coding', 'Coding quality'], ['jackother', 'Jack-knife by unit or mode']];
 const ZONE_COLOR: Record<JackKnifeZone, string> = { acute_chronic: 'var(--down)', chronic: 'var(--sched)', acute: 'var(--brand)', within: 'var(--stale)' };
 const GROUPS: Array<[ParetoKey, string]> = [['system', 'System'], ['component', 'Component'], ['failure_mode', 'Failure mode'], ['unit', 'Unit']];
 
-export function ReliabilityViews({ a, onUnit, onSystem }: { a: FilteredAnalysis; onUnit: (id: string) => void; onSystem: (s: string) => void }) {
-  const [view, setView] = useState<View>('jack');
+export function ReliabilityViews({ a, onUnit, onSystem, onCell }: { a: FilteredAnalysis; onUnit: (id: string) => void; onSystem: (s: string) => void; onCell: (unitId: string, system: string) => void }) {
+  const [view, setView] = useState<View>('trends');
   return (
     <section className="card">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0 }}>Reliability</h3>
         <div className="chips">{VIEWS.map(([k, l]) => <button key={k} className="chip" aria-pressed={view === k} onClick={() => setView(k)} style={{ minHeight: 40 }}>{l}</button>)}</div>
       </div>
-      {view === 'jack' && <JackKnife a={a} onSystem={onSystem} />}
+      {view === 'trends' && <TrendsView a={a} />}
+      {view === 'jack' && <LevelsView a={a} mode="jack" />}
+      {view === 'pareto' && <LevelsView a={a} mode="pareto" />}
+      {view === 'heat' && <HeatmapView a={a} onCell={onCell} />}
+      {view === 'modes' && <ModesView a={a} />}
+      {view === 'top' && <TopTen a={a} />}
+      {view === 'jackother' && <JackKnife a={a} onSystem={onSystem} />}
       {view === 'actors' && <Actors a={a} onUnit={onUnit} />}
       {view === 'repeats' && <Repeats a={a} />}
       {view === 'coding' && <Coding a={a} />}
