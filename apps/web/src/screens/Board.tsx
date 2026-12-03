@@ -31,6 +31,8 @@ interface Row {
   noReadingSince?: string | null; alerts: Alert[]; stageLate: boolean; busy: boolean; parked: boolean; parkedSince?: string;
 }
 
+type SheetStart = 'down' | 'flag' | 'release' | 'stage' | 'more';
+
 export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
@@ -51,7 +53,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
   // Clicking a unit opens its flag sheet (Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want"); the unit page is a link in it.
-  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'release' } | null>(null);
+  const [sheet, setSheet] = useState<{ asset: Asset; initial?: SheetStart } | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -115,7 +117,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     .map(([k, n]) => ({ key: k, sub: k.slice(g.length + 1) as BoardSub, n }))
     .sort((x, y) => y.n - x.n || BOARD_SUB_LABELS[x.sub].localeCompare(BOARD_SUB_LABELS[y.sub]));
   // A click opens the unit's own screen (docs/unit-screen.md); flag down and updates are there.
-  const pick = (a: Asset, initial?: 'down' | 'flag' | 'release') => { if (!tv) setSheet({ asset: a, initial }); };
+  const pick = (a: Asset, initial?: SheetStart) => { if (!tv) setSheet({ asset: a, initial }); };
   const hrs = (iso?: string | null) => (iso ? fmtHours(hoursSince(iso, app.now)) : '');
   const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : '');
   const groups = GROUPS;
@@ -224,17 +226,17 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </td>
         {!tv && (
           <td className="bt-actions" data-label="Actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            {/* Ope, 3 Dec 2026: up unit = Mark down + Add flag; down unit = Release + More (move, ETA, switch type, void, waits). The unit number opens the unit page. */}
+            {/* Ope, 3 Dec 2026: every unit has three buttons. Up: Mark down, Add flag, More. Down: Release, Add flag, More. */}
             {!f && (can(app.actor, 'set_clear_flag', r.a.fleet) || canPropose(app.actor, 'set_clear_flag', r.a.fleet)) && (
               <button type="button" className="btn bt-act bt-act-down" aria-label={`${can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'} ${r.unitNumber}`} onClick={() => pick(r.a, 'down')}>{can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'}</button>
-            )}
-            {!f && can(app.actor, 'set_standby', r.a.fleet) && (
-              <button type="button" className="btn bt-act" aria-label={`Add flag on ${r.unitNumber}`} onClick={() => pick(r.a, 'flag')}>Add flag</button>
             )}
             {f?.state === 'open' && can(app.actor, 'set_clear_flag', r.a.fleet) && (
               <button type="button" className="btn bt-act primary" aria-label={`Release ${r.unitNumber}`} onClick={() => pick(r.a, 'release')}>Release</button>
             )}
-            {f && <button type="button" className="btn bt-act" aria-label={`More for ${r.unitNumber}`} onClick={() => pick(r.a)}>More</button>}
+            {(f ? can(app.actor, 'set_waits', r.a.fleet) || can(app.actor, 'update_stage', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet) || can(app.actor, 'set_lifecycle', r.a.fleet)) && (
+              <button type="button" className="btn bt-act" aria-label={`Add flag on ${r.unitNumber}`} onClick={() => pick(r.a, f ? 'stage' : 'flag')}>Add flag</button>
+            )}
+            <button type="button" className="btn bt-act" aria-label={`More for ${r.unitNumber}`} onClick={() => pick(r.a, 'more')}>More</button>
           </td>
         )}
       </tr>
