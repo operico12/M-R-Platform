@@ -86,13 +86,14 @@ function audit(ctx: FlagContext, action: string, before: DownFlag | null, after:
 }
 
 function closeLast<T extends { end: Iso | null }>(list: T[], at: Iso): T[] {
-  return list.map((x, i) => (i === list.length - 1 && x.end === null ? { ...x, end: at } : x));
+  // `end` can be missing (not only null) on rows loaded from the database, where empty fields are left out.
+  return list.map((x, i) => (i === list.length - 1 && x.end == null ? { ...x, end: at } : x));
 }
 
 /** The stage running now. A stage that was ended with no next stage (endStage) leaves the flag with none. */
 export function currentStage(flag: DownFlag): StageInterval | undefined {
   const last = flag.stages[flag.stages.length - 1];
-  return last && last.end === null ? last : undefined;
+  return last && last.end == null ? last : undefined;
 }
 
 export function currentLocation(flag: DownFlag): LocationInterval | undefined {

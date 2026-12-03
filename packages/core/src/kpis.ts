@@ -392,7 +392,7 @@ export function downlineQueue(flags: DownFlag[], now: Iso): Array<{ flag: DownFl
   return flags
     .filter((f) => f.state === 'open')
     .map((f) => ({ flag: f, cur: f.stages[f.stages.length - 1] }))
-    .filter((x) => x.cur && x.cur.end === null && DOWNLINE_STAGES.includes(x.cur.stage))
+    .filter((x) => x.cur && x.cur.end == null && DOWNLINE_STAGES.includes(x.cur.stage))
     .map((x) => ({ flag: x.flag, stage: x.cur!.stage, waitingHours: (ms(now) - ms(x.cur!.start)) / HOUR_MS }))
     .sort((a, b) => b.waitingHours - a.waitingHours);
 }
