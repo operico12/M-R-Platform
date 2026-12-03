@@ -44,3 +44,9 @@ of design 3 (icon bar) and design 5 (pinned and search). Code: `packages/core/sr
   not records, so they are not in the audit log and do not follow a person to another device.
 - The menu only changes how pages are found. Who can do what on a page still comes from the
   permissions matrix.
+
+## UI review changes (Ope, 3 Dec 2026)
+
+- **Plant overview** is left out of the menu lists while the site has no plant structure, except for the admin who sets it up. Search still finds it.
+- The unit page header no longer repeats the unit number when the ERP asset ID is the same.
+- Each page already has one home group. The Pinned list and the search show pages again by design; that is not a second home.

@@ -92,7 +92,7 @@ export function UnitPage({ id }: { id: string }) {
       <p className="small"><a href="#/">← Board</a></p>
       <div className="page-head">
         <h2>{a.unitNumber}</h2>
-        <span className="muted">{a.model} · {a.fleet} · serial {a.serial} · {a.externalAssetId}</span>
+        <span className="muted">{[a.model, a.fleet, a.serial ? `serial ${a.serial}` : '', a.externalAssetId && a.externalAssetId !== a.unitNumber ? a.externalAssetId : ''].filter(Boolean).join(' · ')}</span>
         <span className={`status ${s.status === 'parked' ? 'stale' : s.status}`}>{STATUS_WORD[s.status]}</span>
         {since && <span className="small muted">{s.flag ? '↓ down' : '↑ up'} {fmtHours(hoursSince(since, app.now))}</span>}
         {/* Ope, 3 Dec 2026: every action lives here, not on the board. Up: Mark down, Add flag. Down: Release, Add flag, Stage, Move, ETA, Switch type, Void. Parked: Return to service too. */}

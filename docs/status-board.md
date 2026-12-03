@@ -86,3 +86,8 @@ under that flag's status and its row is tagged Parked. Parked time still leaves 
   or standby, grey parked) with its status, reason and stage, and hours in that state. The wall scales itself to fit the screen, so a TV
   that cannot scroll shows every unit at once. `?type=` limits it to one type and `?parked=0` hides parked units. Esc or the corner ✕ goes
   back. Nothing on the wall is clickable. No KPI changes.
+
+## Density (UI review, 3 Dec 2026)
+
+Operational rows are one tight line (unit and model side by side, less padding), so about 9 rows fit on a laptop screen where 6 did.
+Down units stay first and keep their full row.
