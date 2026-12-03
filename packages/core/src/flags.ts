@@ -550,8 +550,9 @@ export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; 
     unitId: flag.unitId,
     type: to,
     state: 'open',
-    reasonCode: input.reasonCode ?? flag.reasonCode,
-    system: input.system ?? flag.system,
+    // The new part gets its own reason: the system for unscheduled work (as when marked down), the chosen planned reason for scheduled.
+    reasonCode: input.reasonCode ?? (to === 'unscheduled' ? (input.system ?? flag.reasonCode) : flag.reasonCode),
+    system: to === 'unscheduled' ? (input.system ?? flag.system) : input.system ?? undefined,
     start: at,
     end: null,
     linkedFromFlagId: flag.id,

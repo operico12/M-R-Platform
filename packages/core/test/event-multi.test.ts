@@ -112,3 +112,18 @@ describe('Switching asks for the repair details of the work being closed', () =>
     expect(s.flags[0]!.workOrders).toContain('WO1');
   });
 });
+
+describe('A switched part gets its own reason', () => {
+  it('unscheduled work found at a PM takes the system, not the planned reason it came from', () => {
+    const s = new Store(truck('ht6'));
+    s.apply(flagDown(s.ctx(at('08:00')), { type: 'scheduled', reasonCode: 'PM 250', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
+    s.apply(switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'Found a leak', to: 'unscheduled', system: 'Engine', details: SCHED }));
+    expect(s.flags[1]).toMatchObject({ type: 'unscheduled', reasonCode: 'Engine', system: 'Engine' });
+  });
+  it('scheduled work takes the planned reason chosen', () => {
+    const s = new Store(truck('ht7'));
+    s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Engine', system: 'Engine', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
+    s.apply(switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'PM is close', to: 'scheduled', reasonCode: 'PM 250', details: { ...UNSCHED, system: 'Engine' } }));
+    expect(s.flags[1]).toMatchObject({ type: 'scheduled', reasonCode: 'PM 250' });
+  });
+});

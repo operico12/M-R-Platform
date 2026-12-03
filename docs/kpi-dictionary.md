@@ -9,7 +9,7 @@ flag intervals and SMU readings; nothing is typed in. Fleet figures are ratios o
 | KPI-002 | Utilisation | operating h (SMU) ÷ available h | SMU includes idle. Only time covered by SMU readings is used. |
 | KPI-003 | Effective utilisation | operating h ÷ calendar h | = PA × utilisation; consistency check. |
 | KPI-004 | Mechanical availability | operating h ÷ (operating h + downtime h) | Optional, not a headline. |
-| KPI-005 | MTBF | operating h ÷ failures | Failure = downtime event that starts unscheduled and lasts ≥ D1 (15 min). PM-found defects are not failures by default (D5). Failures count in the period the event starts. |
+| KPI-005 | MTBF | operating h ÷ failures | Failure = downtime event that starts unscheduled and lasts ≥ D1 (15 min). PM-found defects are not failures by default (D5). Failures count in the period the event starts. With no operating hours (no SMU readings) the value is "—", not 0 (Ope, 3 Dec 2026). |
 | KPI-006 | MTTR | In repair h ÷ repairs | Field diagnosis counts (D11). "Repairs" is an open question (see a7-open-questions R8). |
 | KPI-007 | Mean downtime (MDT) | unscheduled downtime h ÷ failures | Open question C7. MDT − MTTR = logistics. |
 | KPI-008 | Downline queue | units now Waiting for crew, In transit or Waiting for a line | |

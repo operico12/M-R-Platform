@@ -630,6 +630,8 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
   const [reason, setReason] = useState('');
   const [to, setTo] = useState<'scheduled' | 'unscheduled'>(flag.type === 'scheduled' ? 'unscheduled' : 'scheduled');
   const [newSystem, setNewSystem] = useState('');
+  const [plannedReason, setPlannedReason] = useState('');
+  const plannedCodes = activeCodes(app.codes, 'scheduled').map((c) => c.label);
   const known = flag.release ?? {};
   const codes: Record<string, unknown> = plant ? PLANT_SYSTEMS : SYSTEMS;
   const [d, setD] = useState<ReleaseDetails>({ ...known, system: known.system ?? (flag.system && codes[flag.system] ? flag.system : undefined), failureModes: known.failureModes ?? [], workOrder: known.workOrder ?? flag.workOrders[0], pmOrWorkOrder: known.pmOrWorkOrder ?? flag.workOrders[0] });
@@ -637,9 +639,9 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
   const [ending, setEnding] = useState<string[]>(() => running.map((w) => w.id));
   const label = (code: string) => app.waitKinds.find((k) => k.code === code)?.label ?? code;
   const another = flag.type === 'unscheduled' && to === 'unscheduled';
-  const ready = !!reason && (to !== 'unscheduled' || !!newSystem) && missing.length === 0;
+  const ready = !!reason && (to !== 'unscheduled' || !!newSystem) && (to !== 'scheduled' || plannedCodes.length === 0 || !!plannedReason) && missing.length === 0;
   const go = () => {
-    const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason, to, system: to === 'unscheduled' ? newSystem : undefined, details: d }));
+    const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason, to, system: to === 'unscheduled' ? newSystem : undefined, reasonCode: to === 'scheduled' && plannedReason ? plannedReason : undefined, details: d }));
     setR(x);
     if (!x.ok) return;
     for (const id of ending) app.runWaits(asset, (c) => endWait(c, id, new Date().toISOString()));
@@ -661,6 +663,11 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
       <ReleaseFields asset={asset} flag={flag} d={d} setD={setD} />
       {missing.length > 0 && <p className="small muted">Still needed: {missing.join(', ')}</p>}
       {to === 'unscheduled' && <label className="field"><span>What is the issue on the new unscheduled work?</span>{sysSelect(newSystem, setNewSystem)}</label>}
+      {to === 'scheduled' && plannedCodes.length > 0 && (
+        <label className="field"><span>What is the planned work?</span>
+          <select value={plannedReason} onChange={(e) => setPlannedReason(e.target.value)}><option value="">Choose…</option>{plannedCodes.map((c) => <option key={c}>{c}</option>)}</select>
+        </label>
+      )}
       <label className="field"><span>Reason</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {running.length > 0 && (
         <fieldset className="field" style={{ border: 0, padding: 0 }}>

@@ -72,7 +72,7 @@ export const STATUS_WORD: Record<UnitStatus, string> = {
   run: '● UP',
   sched: '▲ SCHED',
   down: '■ DOWN',
-  stale: '◷ NO UPDATE',
+  stale: '◷ No SMU reading',
   parked: '— PARKED',
 };
 
