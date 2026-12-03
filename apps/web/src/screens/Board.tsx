@@ -117,6 +117,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     .map(([k, n]) => ({ key: k, sub: k.slice(g.length + 1) as BoardSub, n }))
     .sort((x, y) => y.n - x.n || BOARD_SUB_LABELS[x.sub].localeCompare(BOARD_SUB_LABELS[y.sub]));
   // A click opens the unit's own screen (docs/unit-screen.md); flag down and updates are there.
+  // Clicking a unit goes straight to its page (Ope, 3 Dec 2026); the buttons in the row open the forms.
+  const open = (a: Asset) => { if (!tv) window.location.hash = a.assetClass === 'fixed_plant' ? '#/plant' : `#/unit/${a.id}`; };
   const pick = (a: Asset, initial?: SheetStart) => { if (!tv) setSheet({ asset: a, initial }); };
   const hrs = (iso?: string | null) => (iso ? fmtHours(hoursSince(iso, app.now)) : '');
   const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : '');
@@ -195,8 +197,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     const statusText = STATUS_WORD[r.group];
     const waiting = list.length && f ? waitingOf(r) : 0;
     return (
-      <tr key={r.unitId} className={`brow br-${r.group}`} onClick={() => pick(r.a)} tabIndex={tv ? -1 : 0}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(r.a); } }}
+      <tr key={r.unitId} className={`brow br-${r.group}`} onClick={() => open(r.a)} tabIndex={tv ? -1 : 0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.a); } }}
         aria-label={`${r.unitNumber}, ${statusText}${r.since ? `, ${f ? 'down' : 'up'} ${hrs(r.since)}` : ''}`}>
         <td className="bt-unit"><a href={`#/unit/${r.unitId}`} onClick={(e) => e.stopPropagation()} className="bt-unit-link"><strong>{r.unitNumber}</strong></a><span className="muted small">{r.model}</span></td>
         <td className="bt-status"><span className={`spill sp-${r.group}`}><span className="dot" />{statusText}</span></td>
@@ -360,7 +362,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
               const p = ALERT_PLAIN[x.kind];
               return (
                 <li key={`${x.kind}-${x.unitId}-${x.flagId ?? ''}`}>
-                  <button type="button" className="balert" onClick={() => u && pick(u)} disabled={tv}>
+                  <button type="button" className="balert" onClick={() => u && open(u)} disabled={tv}>
                     <span className="ba-unit">{u?.unitNumber ?? x.unitId}</span>
                     <span className="ba-body">
                       <strong>{p.title}</strong>
