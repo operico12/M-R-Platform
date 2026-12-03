@@ -163,8 +163,8 @@ function Shell() {
       />
       <main>
         {app.syncError && (
-          <div className="errors" role="alert" style={{ marginBottom: 12 }}>
-            Your last change was not saved: {app.syncError}. The page has reloaded what the database holds.{' '}
+          <div className="errors sync-error" role="alert">
+            <strong>Not saved:</strong> {app.syncError}. The page has reloaded what the database holds.{' '}
             <button className="btn" onClick={app.clearSyncError}>OK</button>
           </div>
         )}
