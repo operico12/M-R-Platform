@@ -21,9 +21,9 @@ export function ReliabilityViews({ a, onUnit, onSystem, onCell }: { a: FilteredA
   const [view, setView] = useState<View>('trends');
   return (
     <section className="card">
-      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+      <div className="stack" style={{ gap: 8 }}>
         <h3 style={{ margin: 0 }}>Reliability</h3>
-        <div className="chips">{VIEWS.map(([k, l]) => <button key={k} className="chip" aria-pressed={view === k} onClick={() => setView(k)} style={{ minHeight: 40 }}>{l}</button>)}</div>
+        <div className="reliab-tabs">{VIEWS.map(([k, l]) => <button key={k} className="chip" aria-pressed={view === k} onClick={() => setView(k)} style={{ minHeight: 40 }}>{l}</button>)}</div>
       </div>
       {view === 'trends' && <TrendsView a={a} />}
       {view === 'jack' && <LevelsView a={a} mode="jack" />}

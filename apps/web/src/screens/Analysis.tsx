@@ -3,13 +3,15 @@
 
 import { EMPTY_FILTER, STAGE_LABELS, can, analyse, flagDownHours, filterFromQuery, filterToQuery, flagSystem, flagWhere, paretoOf, toCsv, weeklyTrend, type AnalyticsFilter, type ParetoKey, type Stage } from '@mr/core';
 import { useMemo, useState } from 'react';
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { FilterBar } from '../components/FilterBar';
 import { ReliabilityViews } from '../components/ReliabilityViews';
 import { fmtHours, fmtNum, fmtPct, siteTime } from '../format';
 import { newHref } from '../improve/describe';
 import { useApp } from '../store';
 
+const EVENTS_PER_PAGE = 25;
+let keptTab: 'summary' | 'reliability' | 'events' = 'summary';
 const GROUPS: Array<[ParetoKey, string]> = [['system', 'System'], ['component', 'Component'], ['failure_mode', 'Failure mode'], ['unit', 'Unit'], ['reason', 'Reason code']];
 
 export function Analysis({ query }: { query: string }) {
@@ -21,6 +23,10 @@ export function Analysis({ query }: { query: string }) {
     window.location.hash = `#/analysis${q ? `?${q}` : ''}`;
   };
   const [by, setBy] = useState<ParetoKey>('system');
+  const [tab, setTabState] = useState(keptTab);
+  const setTab = (t: typeof keptTab) => { keptTab = t; setTabState(t); };
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(0);
   const unitName = (id: string) => app.ds.assets.find((a) => a.id === id)?.unitNumber ?? id;
   const lineName = (id?: string) => { const l = app.ds.shopLines.find((x) => x.id === id); return l ? l.name ?? `Line ${l.number}` : ''; };
 
@@ -68,129 +74,161 @@ export function Analysis({ query }: { query: string }) {
     URL.revokeObjectURL(url);
   };
 
+  const lc = q.trim().toLowerCase();
+  const shown = lc ? rows.filter(({ event, flags }) => [unitName(event.unitId), ...flags.flatMap((f) => [flagSystem(f), f.release?.component ?? '', f.release?.failureModes?.join(' ') ?? '', f.workOrders.join(' ')])].join(' ').toLowerCase().includes(lc)) : rows;
+  const pages = Math.max(1, Math.ceil(shown.length / EVENTS_PER_PAGE));
+  const pg = Math.min(page, pages - 1);
+  const actionBtn = { display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const;
+  const topN = pareto.slice(0, 10);
+  const paretoData = topN.map((r) => ({ key: r.key, hours: Math.round(r.hours), cumulative: Math.round(r.cumulative * 100), label: `${Math.round(r.hours).toLocaleString()} h · ${Math.round(r.share * 100)}%` }));
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 600;
+  const drillable = by === 'system' || by === 'unit' || by === 'component';
+
   return (
     <div className="stack">
-      <div className="page-head">
-        <h2>Downtime analysis</h2>
-        <span className="muted small">{siteTime(a.period.from, tz, true)} – {siteTime(a.period.to, tz, true)} · {a.assets.length} units · site time zone {tz}</span>
+      <div className="page-head" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <h2>Downtime analysis</h2>
+          <span className="muted small">{siteTime(a.period.from, tz, true)} – {siteTime(a.period.to, tz, true)} · {a.assets.length} units · {tz}</span>
+        </div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn" onClick={() => void navigator.clipboard?.writeText(window.location.href)} title="Copy a link to this view">Copy link</button>
+          {can(app.actor, 'create_actions') && <a className="btn" style={actionBtn} href={newHref('actions', { kind: 'analysis', query: filterToQuery(filter) })}>Raise action</a>}
+          {can(app.actor, 'run_rcas') && <a className="btn" style={actionBtn} href={newHref('rca', { kind: 'analysis', query: filterToQuery(filter) })}>Start RCA</a>}
+          {can(app.actor, 'run_projects') && <a className="btn" style={actionBtn} href={newHref('projects', { kind: 'analysis', query: filterToQuery(filter) })}>Start project</a>}
+        </div>
       </div>
 
-      <FilterBar
-        ds={app.ds}
-        value={filter}
-        onChange={setFilter}
-        matched={`${a.events.length} events matched`}
-        extra={<>
-          <button className="btn" onClick={() => void navigator.clipboard?.writeText(window.location.href)} title="Copy a link to this view">Copy link</button>
-          {can(app.actor, 'create_actions') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('actions', { kind: 'analysis', query: filterToQuery(filter) })}>Raise action</a>}
-          {can(app.actor, 'run_rcas') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('rca', { kind: 'analysis', query: filterToQuery(filter) })}>Start RCA</a>}
-          {can(app.actor, 'run_projects') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('projects', { kind: 'analysis', query: filterToQuery(filter) })}>Start project</a>}
-        </>}
-      />
+      <FilterBar ds={app.ds} value={filter} onChange={setFilter} matched={`${a.events.length} events matched`} primary={['models', 'units', 'types', 'systems', 'components']} />
 
       <div className="grid kpis">
-        <Tile label="Physical availability" v={fmtPct(a.kpis.pa)} sub="Units and dates only" />
-        <Tile label="Utilisation" v={fmtPct(a.kpis.utilisation)} sub="Units and dates only" />
-        <Tile label="MTBF (op. h)" v={fmtNum(a.kpis.mtbf, 0)} sub={`${a.kpis.failures} failures, all systems`} />
-        <Tile label="Matching downtime" v={`${Math.round(a.downHours).toLocaleString()} h`} sub={`${a.events.length} events`} />
+        <Tile label="Physical availability" v={fmtPct(a.kpis.pa)} sub="Selected units and dates" />
+        <Tile label="Utilisation" v={fmtPct(a.kpis.utilisation)} sub="Selected units and dates" />
+        <Tile label="MTBF" v={a.kpis.mtbf == null ? '—' : `${fmtNum(a.kpis.mtbf, 0)} h`} sub={`Operating h per failure · ${a.kpis.failures} failures`} />
+        <Tile label="Matching downtime" v={`${Math.round(a.downHours).toLocaleString()} h`} sub={`${a.events.length} events match the filters`} />
         <Tile label="Matching failures" v={String(a.failures)} sub={a.failures ? `${fmtHours(a.downHours / a.failures)} down per failure` : '—'} />
       </div>
-      <p className="small muted">PA, utilisation and MTBF follow the unit and date filters. The other filters choose which downtime is analysed below.</p>
+      <p className="small muted" style={{ margin: 0 }}>PA, utilisation and MTBF follow the unit and date filters. The other filters choose which downtime is analysed below.</p>
 
-      <div className="grid two">
-        <section className="card">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h3 style={{ margin: 0 }}>Pareto</h3>
-            <label className="small">Group by{' '}
-              <select value={by} onChange={(e) => setBy(e.target.value as ParetoKey)}>{GROUPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-            </label>
-          </div>
-          <div style={{ height: 280 }}>
-            <ResponsiveContainer>
-              <ComposedChart data={pareto.map((r) => ({ key: r.key, hours: Math.round(r.hours), cumulative: Math.round(r.cumulative * 100) }))} margin={{ top: 8, right: 0, bottom: 50, left: -10 }}>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                <XAxis dataKey="key" angle={-35} textAnchor="end" interval={0} tick={{ fontSize: 11, fill: 'var(--text-2)' }} />
-                <YAxis yAxisId="h" unit=" h" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
-                <YAxis yAxisId="c" orientation="right" unit="%" domain={[0, 100]} tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
-                <Tooltip />
-                <Bar yAxisId="h" dataKey="hours" name="Down h" fill="var(--down)" cursor={by === 'system' || by === 'unit' || by === 'component' ? 'pointer' : undefined} onClick={(d: { key?: string }) => d.key && drill(d.key)} />
-                <Line yAxisId="c" dataKey="cumulative" name="Cumulative %" stroke="var(--text-2)" dot={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          {(by === 'system' || by === 'unit' || by === 'component') && <p className="small muted">Click a bar to filter to it.</p>}
-        </section>
-
-        <section className="card">
-          <h3>By week</h3>
-          <div style={{ height: 280 }}>
-            <ResponsiveContainer>
-              <ComposedChart data={trend.map((w) => ({ ...w, hours: Math.round(w.hours) }))} margin={{ top: 8, right: 0, bottom: 0, left: -10 }}>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                <XAxis dataKey="week" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
-                <YAxis yAxisId="h" unit=" h" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
-                <YAxis yAxisId="n" orientation="right" allowDecimals={false} tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
-                <Tooltip />
-                <Bar yAxisId="h" dataKey="hours" name="Down h" fill="var(--brand)" />
-                <Line yAxisId="n" dataKey="failures" name="Failures" stroke="var(--down)" strokeWidth={2} dot />
-                {markers.map((m) => <ReferenceLine key={`${m.week}|${m.kind}`} yAxisId="h" x={m.week} stroke={m.kind === 'done' ? 'var(--run)' : 'var(--text-2)'} strokeWidth={2} strokeDasharray="4 3" label={{ value: m.kind === 'done' ? 'Action done' : 'Action started', position: m.kind === 'done' ? 'insideTopLeft' : 'insideBottomLeft', fill: m.kind === 'done' ? 'var(--run)' : 'var(--text-2)', fontSize: 11 }} />)}
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="small muted">Weeks start Monday 00:00 site time. Events count in the week they start.{markers.length ? ' Dashed lines mark the weeks an action on this slice started (grey) and was done (green).' : ''}</p>
-          {sliceActions.length > 0 && (
-            <p className="small">Actions on this slice: {sliceActions.map((x, i) => <span key={x.id}>{i ? ', ' : ''}<a href={`#/actions/${x.id}`}>{x.title}</a></span>)}</p>
-          )}
-        </section>
-
-        <section className="card">
-          <h3>Where the time goes</h3>
-          <div style={{ height: 240 }}>
-            <ResponsiveContainer>
-              <ComposedChart layout="vertical" data={stages} margin={{ top: 0, right: 16, bottom: 0, left: 40 }}>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                <XAxis type="number" unit=" h" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
-                <YAxis type="category" dataKey="stage" width={110} tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
-                <Tooltip />
-                <Bar dataKey="hours" name="Hours" fill="var(--brand)" />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="small muted">In repair is wrench time; every other stage is waiting.</p>
-        </section>
+      <div className="chips" role="tablist" aria-label="Analysis sections">
+        {([['summary', 'Summary'], ['reliability', 'Reliability'], ['events', `Events (${rows.length})`]] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className="chip" aria-pressed={tab === k} style={{ minHeight: 40 }} onClick={() => setTab(k)}>{l}</button>
+        ))}
       </div>
 
-      <ReliabilityViews a={a} onUnit={(id) => setFilter({ ...filter, units: [id] })} onSystem={(sys) => setFilter({ ...filter, systems: [sys], systemsExclude: false })} onCell={(id, sys) => setFilter({ ...filter, units: [id], systems: [sys], systemsExclude: false })} />
+      {tab === 'summary' && (
+        <>
+          <div className="an-grid">
+            <section className="card">
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <h3 style={{ margin: 0 }}>Pareto: top {topN.length}</h3>
+                <label className="small">Group by{' '}
+                  <select value={by} onChange={(e) => setBy(e.target.value as ParetoKey)}>{GROUPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                </label>
+              </div>
+              {topN.length === 0 ? <p className="muted">No downtime matches these filters.</p> : (
+                <div style={{ height: Math.max(220, topN.length * 34 + 30) }}>
+                  <ResponsiveContainer>
+                    <ComposedChart layout="vertical" data={paretoData} margin={{ top: 4, right: narrow ? 8 : 130, bottom: 0, left: 8 }}>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" horizontal={false} />
+                      <XAxis type="number" unit=" h" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
+                      <YAxis type="category" dataKey="key" width={120} interval={0} tick={{ fontSize: 12, fill: 'var(--text)' }} />
+                      <Tooltip formatter={(v: number, n: string) => [n === 'Down h' ? `${v.toLocaleString()} h` : `${v}%`, n]} />
+                      <Bar dataKey="hours" name="Down h" fill="var(--down)" isAnimationActive={false} cursor={drillable ? 'pointer' : undefined} onClick={(d: { key?: string }) => d.key && drill(d.key)}>
+                        {!narrow && <LabelList dataKey="label" position="right" style={{ fontSize: 11, fill: 'var(--text-2)' }} />}
+                      </Bar>
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+              <p className="small muted">Share of matching downtime beside each bar.{drillable ? ' Click a bar to filter to it.' : ''} Drill by system, component and major component in Reliability › Pareto levels.</p>
+            </section>
 
-      <section>
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h3>Events ({rows.length})</h3>
-          <button className="btn" onClick={exportRows} disabled={!rows.length}>Export to CSV</button>
-        </div>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Unit</th><th>Start</th><th>Type</th><th>System · component · mode</th><th>Where</th><th className="num">Down</th><th>Failure</th><th>Work order</th></tr></thead>
-            <tbody>
-              {rows.slice(0, 300).map(({ event, flags, hours }) => {
-                const f = flags[0]!;
-                return (
-                  <tr key={event.id}>
-                    <td><a href={`#/unit/${event.unitId}`}>{unitName(event.unitId)}</a></td>
-                    <td>{siteTime(event.start, tz, true)}</td>
-                    <td>{flags.map((x) => x.type).join(' → ')}</td>
-                    <td>{flagSystem(f)}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
-                    <td>{flagWhere(f) === 'field' ? 'Field' : lineName(f.locations.find((l) => l.shopLineId)?.shopLineId) || 'Shop'}</td>
-                    <td className="num">{fmtHours(hours)}</td>
-                    <td>{event.isFailure ? 'Yes' : event.isMinorStop ? 'Minor stop' : 'No'}</td>
-                    <td>{flags.flatMap((x) => x.workOrders).join(', ')}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {rows.length > 300 && <p className="small muted">Showing the 300 longest. Export to CSV for all {rows.length}.</p>}
-      </section>
+            <section className="card">
+              <h3 style={{ margin: 0 }}>Where the time goes</h3>
+              <div style={{ height: 300 }}>
+                <ResponsiveContainer>
+                  <ComposedChart layout="vertical" data={stages} margin={{ top: 4, right: 16, bottom: 0, left: 8 }}>
+                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" horizontal={false} />
+                    <XAxis type="number" unit=" h" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
+                    <YAxis type="category" dataKey="stage" width={110} interval={0} tick={{ fontSize: 12, fill: 'var(--text)' }} />
+                    <Tooltip />
+                    <Bar dataKey="hours" name="Hours" fill="var(--brand)" isAnimationActive={false} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+              <p className="small muted">In repair is wrench time; every other stage is waiting.</p>
+            </section>
+          </div>
+
+          <section className="card">
+            <h3 style={{ margin: 0 }}>By week</h3>
+            <div style={{ height: 260 }}>
+              <ResponsiveContainer>
+                <ComposedChart data={trend.map((w) => ({ ...w, hours: Math.round(w.hours) }))} margin={{ top: 8, right: 0, bottom: 0, left: -10 }}>
+                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+                  <XAxis dataKey="week" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
+                  <YAxis yAxisId="h" unit=" h" tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
+                  <YAxis yAxisId="n" orientation="right" allowDecimals={false} tick={{ fontSize: 12, fill: 'var(--text-2)' }} />
+                  <Tooltip />
+                  <Bar yAxisId="h" dataKey="hours" name="Down h" fill="var(--brand)" isAnimationActive={false} />
+                  <Line yAxisId="n" dataKey="failures" name="Failures" stroke="var(--down)" strokeWidth={2} dot isAnimationActive={false} />
+                  {markers.map((m) => <ReferenceLine key={`${m.week}|${m.kind}`} yAxisId="h" x={m.week} stroke={m.kind === 'done' ? 'var(--run)' : 'var(--text-2)'} strokeWidth={2} strokeDasharray="4 3" label={{ value: m.kind === 'done' ? 'Action done' : 'Action started', position: m.kind === 'done' ? 'insideTopLeft' : 'insideBottomLeft', fill: m.kind === 'done' ? 'var(--run)' : 'var(--text-2)', fontSize: 11 }} />)}
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+            <p className="small muted">Weeks start Monday 00:00 site time. Events count in the week they start. Bars are down hours, the line is failures.{markers.length ? ' Dashed lines mark the weeks an action on this slice started (grey) and was done (green).' : ''}</p>
+            {sliceActions.length > 0 && (
+              <p className="small">Actions on this slice: {sliceActions.map((x, i) => <span key={x.id}>{i ? ', ' : ''}<a href={`#/actions/${x.id}`}>{x.title}</a></span>)}</p>
+            )}
+          </section>
+        </>
+      )}
+
+      {tab === 'reliability' && (
+        <ReliabilityViews a={a} onUnit={(id) => setFilter({ ...filter, units: [id] })} onSystem={(sys) => setFilter({ ...filter, systems: [sys], systemsExclude: false })} onCell={(id, sys) => setFilter({ ...filter, units: [id], systems: [sys], systemsExclude: false })} />
+      )}
+
+      {tab === 'events' && (
+        <section>
+          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            <input type="search" value={q} placeholder="Search unit, system, component, work order…" aria-label="Search events" style={{ minHeight: 40, minWidth: 280, padding: '0 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)' }}
+              onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+            <button className="btn" onClick={exportRows} disabled={!rows.length}>Export all {rows.length} to CSV</button>
+          </div>
+          <div className="table-wrap">
+            <table className="an-events">
+              <thead><tr><th>Unit</th><th>Start</th><th>Type</th><th>System · component · mode</th><th>Where</th><th className="num">Down</th><th>Failure</th><th>Work order</th></tr></thead>
+              <tbody>
+                {shown.slice(pg * EVENTS_PER_PAGE, (pg + 1) * EVENTS_PER_PAGE).map(({ event, flags, hours }) => {
+                  const f = flags[0]!;
+                  return (
+                    <tr key={event.id} className="clickable" onClick={() => { window.location.hash = `#/event/${f.id}`; }}>
+                      <td><a href={`#/unit/${event.unitId}`} onClick={(e) => e.stopPropagation()}>{unitName(event.unitId)}</a></td>
+                      <td className="nowrap">{siteTime(event.start, tz, true)}</td>
+                      <td className="nowrap">{flags.map((x) => (x.type === 'scheduled' ? 'Scheduled' : 'Unscheduled')).join(' → ')}</td>
+                      <td>{flagSystem(f)}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
+                      <td className="nowrap">{flagWhere(f) === 'field' ? 'Field' : lineName(f.locations.find((l) => l.shopLineId)?.shopLineId) || 'Shop'}</td>
+                      <td className="num nowrap">{fmtHours(hours)}</td>
+                      <td>{event.isFailure ? 'Yes' : event.isMinorStop ? 'Minor stop' : 'No'}</td>
+                      <td className="nowrap">{flags.flatMap((x) => x.workOrders).join(', ')}</td>
+                    </tr>
+                  );
+                })}
+                {!shown.length && <tr><td colSpan={8} className="muted">No events match.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="row" style={{ justifyContent: 'space-between', marginTop: 8 }}>
+            <span className="small muted">Longest first. {shown.length ? `${pg * EVENTS_PER_PAGE + 1}–${Math.min(shown.length, (pg + 1) * EVENTS_PER_PAGE)} of ${shown.length}.` : ''} Click a row to open the event.</span>
+            <span className="row" style={{ gap: 8 }}>
+              <button className="btn" disabled={pg === 0} onClick={() => setPage(pg - 1)}>Previous</button>
+              <span className="small">Page {pg + 1} of {pages}</span>
+              <button className="btn" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>Next</button>
+            </span>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

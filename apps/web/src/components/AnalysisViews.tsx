@@ -55,9 +55,9 @@ function Trend({ a, input, pick, title, unit }: { a: FilteredAnalysis; input: Re
               <XAxis dataKey="day" tick={tick} minTickGap={24} />
               <YAxis tick={tick} />
               <Tooltip />
-              <ReferenceLine y={cs.mean} stroke="var(--text-2)" strokeDasharray="4 3" label={{ value: 'Mean', position: 'insideTopRight', fill: 'var(--text-2)', fontSize: 11 }} />
-              <ReferenceLine y={cs.upper} stroke="var(--sched)" strokeDasharray="4 3" label={{ value: '+2σ', position: 'insideTopRight', fill: 'var(--sched)', fontSize: 11 }} />
-              <ReferenceLine y={cs.lower} stroke="var(--sched)" strokeDasharray="4 3" label={{ value: '−2σ', position: 'insideBottomRight', fill: 'var(--sched)', fontSize: 11 }} />
+              <ReferenceLine y={cs.mean} stroke="var(--text-2)" strokeDasharray="4 3" label={{ value: 'Mean', position: 'insideTopLeft', fill: 'var(--text-2)', fontSize: 11 }} />
+              <ReferenceLine y={cs.upper} stroke="var(--sched)" strokeDasharray="4 3" label={{ value: '+2σ', position: 'insideTopLeft', fill: 'var(--sched)', fontSize: 11 }} />
+              <ReferenceLine y={cs.lower} stroke="var(--sched)" strokeDasharray="4 3" label={{ value: '−2σ', position: 'insideBottomLeft', fill: 'var(--sched)', fontSize: 11 }} />
               <Line dataKey="value" name={pick.toUpperCase()} stroke="var(--brand)" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
               <Line dataKey="shift" name="Shift" stroke="var(--down)" strokeWidth={0} dot={{ r: 5, fill: 'var(--down)' }} activeDot={false} isAnimationActive={false} legendType="none" />
             </LineChart>
