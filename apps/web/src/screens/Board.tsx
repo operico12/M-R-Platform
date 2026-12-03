@@ -4,7 +4,7 @@
 
 import {
   ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, canPropose, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
-  downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
+  currentStage, downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
@@ -190,7 +190,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   };
   const row = (r: Row) => {
     const f = r.flag;
-    const st = f?.stages.at(-1);
+    const st = f ? currentStage(f) : undefined;
     const list = items(r);
     const statusText = STATUS_WORD[r.group];
     const waiting = list.length && f ? waitingOf(r) : 0;

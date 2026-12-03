@@ -24,3 +24,4 @@ Other gaps from the review that the code fills with a stated assumption:
 - **Shop release vs plan** (review #9): only releases that had an ETA count as "due"; per flag, not per downtime event.
 - **SMU check** (R14): readings arrive once a shift, so the check compares the shift's SMU rise with the hours the unit was not flagged down in that shift.
 - **Utilisation in a shift still in progress**: hours after a unit's last SMU reading are left out of utilisation rather than counted as standby.
+- **Ending a stage with no next stage** (Ope, 3 Dec 2026): allowed. The stop stays open and down; the gap shows as "No stage set" and is in no stage's hours. Release needs a running stage (S4). Not allowed while towing (S2).

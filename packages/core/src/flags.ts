@@ -89,8 +89,10 @@ function closeLast<T extends { end: Iso | null }>(list: T[], at: Iso): T[] {
   return list.map((x, i) => (i === list.length - 1 && x.end === null ? { ...x, end: at } : x));
 }
 
+/** The stage running now. A stage that was ended with no next stage (endStage) leaves the flag with none. */
 export function currentStage(flag: DownFlag): StageInterval | undefined {
-  return flag.stages[flag.stages.length - 1];
+  const last = flag.stages[flag.stages.length - 1];
+  return last && last.end === null ? last : undefined;
 }
 
 export function currentLocation(flag: DownFlag): LocationInterval | undefined {
@@ -390,6 +392,8 @@ export function changeStage(
     else if (!ctx.rules.waitingOtherReasons.includes(input.reason)) errs.push(`"${input.reason}" is not on the Waiting other list (D12).`);
   }
   if (cur && ms(at) < ms(cur.start)) errs.push('The change cannot be before the current stage started.');
+  const ended = flag.stages.at(-1)?.end;
+  if (!cur && ended && ms(at) < ms(ended)) errs.push('The change cannot be before the last stage ended.');
   errs.push(...backdateErrors(ctx, at));
   if (errs.length) return fail(...errs);
   const after: DownFlag = {
@@ -397,6 +401,25 @@ export function changeStage(
     stages: [...closeLast(flag.stages, at), stageRow(ctx, input.stage, at, { reason: input.reason, partOrWorkOrder: input.partOrWorkOrder })],
   };
   return { ok: true, flags: [after], audit: [audit(ctx, 'change_stage', flag, after, input.reason, at)], warnings: [] };
+}
+
+/**
+ * End the running stage without starting another (Ope, 3 Dec 2026: "i cant end stage like i can end flags").
+ * The stop stays open and down; the time until the next stage is change is "no stage". Same permission as a stage change.
+ */
+export function endStage(ctx: FlagContext, flag: DownFlag, input: { at?: Iso } = {}): CommandResult {
+  if (flag.state !== 'open') return fail('Only an open flag can end a stage.');
+  if (!can(ctx.actor, 'update_stage', areaOf(ctx))) return fail('You cannot update the stage for this unit.');
+  const at = input.at ?? ctx.now;
+  const cur = currentStage(flag);
+  const errs: string[] = [];
+  if (!cur) errs.push('No stage is running.');
+  if (currentLocation(flag)?.kind === 'towing') errs.push('The unit is being towed. The stage follows the tow (S2).');
+  if (cur && ms(at) <= ms(cur.start)) errs.push('The stage cannot end before it started.');
+  errs.push(...backdateErrors(ctx, at));
+  if (errs.length) return fail(...errs);
+  const after: DownFlag = { ...flag, stages: closeLast(flag.stages, at) };
+  return { ok: true, flags: [after], audit: [audit(ctx, 'end_stage', flag, after, undefined, at)], warnings: [] };
 }
 
 // ---------- T6 move location ----------

@@ -53,14 +53,16 @@ export const BOARD_SUB_LABELS: Record<BoardSub, string> = { in_use: 'In use', st
  * A down unit's sub-status is its flag's current stage, so a wait is never a second flag.
  */
 export function boardPlace(openFlag: Pick<DownFlag, 'type' | 'stages'> | undefined, standby: unknown, parked: boolean): { group: BoardGroup; sub: BoardSub; parked: boolean } {
-  if (openFlag) return { group: openFlag.type === 'scheduled' ? 'sched' : 'unsched', sub: openFlag.stages.at(-1)?.stage ?? 'no_stage', parked };
+  if (openFlag) return { group: openFlag.type === 'scheduled' ? 'sched' : 'unsched', sub: runningStage(openFlag.stages)?.stage ?? 'no_stage', parked };
   if (parked) return { group: 'operational', sub: 'parked', parked };
   return { group: 'operational', sub: standby ? 'standby' : 'in_use', parked };
 }
 
+const runningStage = (stages: DownFlag['stages']) => { const l = stages.at(-1); return l && l.end === null ? l : undefined; };
+
 /** Start of the flag's current stage interval: "in this stage for" is now minus this. */
 export function stageSince(flag: Pick<DownFlag, 'start' | 'stages'>): Iso {
-  return flag.stages.at(-1)?.start ?? flag.start;
+  return runningStage(flag.stages)?.start ?? flag.stages.at(-1)?.end ?? flag.start;
 }
 
 export interface StatusRow { unitId: string; unitNumber: string; model: string; group: BoardGroup; sub: BoardSub; text?: string }
