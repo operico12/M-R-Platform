@@ -3,13 +3,12 @@
 // and for how long (Ope, 31 Oct 2026). Readable from 3 metres in TV mode.
 
 import {
-  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, canPropose, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
+  ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
   currentStage, downSince, filterBoard, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagIcon } from '../components/FlagIcon';
-import { FlagSheet } from '../components/FlagSheet';
 import { fmtHours, hoursSince, locationLabel, siteTime, unitStatus } from '../format';
 import { useApp } from '../store';
 
@@ -31,8 +30,6 @@ interface Row {
   noReadingSince?: string | null; alerts: Alert[]; stageLate: boolean; busy: boolean; parked: boolean; parkedSince?: string;
 }
 
-type SheetStart = 'down' | 'flag' | 'release' | 'stage' | 'more';
-
 export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
@@ -52,8 +49,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const waitLabel = (code: string) => app.waitKinds.find((x) => x.code === code)?.label ?? code;
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
-  // Clicking a unit opens its flag sheet (Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want"); the unit page is a link in it.
-  const [sheet, setSheet] = useState<{ asset: Asset; initial?: SheetStart } | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -117,9 +112,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     .map(([k, n]) => ({ key: k, sub: k.slice(g.length + 1) as BoardSub, n }))
     .sort((x, y) => y.n - x.n || BOARD_SUB_LABELS[x.sub].localeCompare(BOARD_SUB_LABELS[y.sub]));
   // A click opens the unit's own screen (docs/unit-screen.md); flag down and updates are there.
-  // Clicking a unit goes straight to its page (Ope, 3 Dec 2026); the buttons in the row open the forms.
+  // Clicking a unit goes straight to its page (Ope, 3 Dec 2026). Mark down, flags, release and the rest live there, not on the board.
   const open = (a: Asset) => { if (!tv) window.location.hash = a.assetClass === 'fixed_plant' ? '#/plant' : `#/unit/${a.id}`; };
-  const pick = (a: Asset, initial?: SheetStart) => { if (!tv) setSheet({ asset: a, initial }); };
   const hrs = (iso?: string | null) => (iso ? fmtHours(hoursSince(iso, app.now)) : '');
   const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : '');
   const groups = GROUPS;
@@ -226,24 +220,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
             </ul>
           )}
         </td>
-        {!tv && (
-          <td className="bt-actions" data-label="Actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            {/* Ope, 3 Dec 2026: every unit has three buttons. Up: Mark down, Add flag, More. Down: Release, Add flag, More. */}
-            {!f && (can(app.actor, 'set_clear_flag', r.a.fleet) || canPropose(app.actor, 'set_clear_flag', r.a.fleet)) && (
-              <button type="button" className="btn bt-act bt-act-down" aria-label={`${can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'} ${r.unitNumber}`} onClick={() => pick(r.a, 'down')}>{can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'}</button>
-            )}
-            {f?.state === 'open' && can(app.actor, 'set_clear_flag', r.a.fleet) && (
-              <button type="button" className="btn bt-act primary" aria-label={`Release ${r.unitNumber}`} onClick={() => pick(r.a, 'release')}>Release</button>
-            )}
-            {!f && r.parked && !tv && can(app.actor, 'set_lifecycle', r.a.fleet) && (
-              <button type="button" className="btn bt-act primary" title="Return to service" aria-label={`Return ${r.unitNumber} to service`} onClick={() => report(app.runLifecycle(r.a, (c) => returnToService(c, {})))}>Return</button>
-            )}
-            {!(r.parked && !f) && (f ? can(app.actor, 'set_waits', r.a.fleet) || can(app.actor, 'update_stage', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet) || can(app.actor, 'set_lifecycle', r.a.fleet)) && (
-              <button type="button" className="btn bt-act" aria-label={`Add flag on ${r.unitNumber}`} onClick={() => pick(r.a, f ? 'stage' : 'flag')}>Add flag</button>
-            )}
-            <button type="button" className="btn bt-act" aria-label={`More for ${r.unitNumber}`} onClick={() => pick(r.a, 'more')}>More</button>
-          </td>
-        )}
       </tr>
     );
   };
@@ -345,7 +321,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
           <div className="btable-wrap">
             <table className="btable">
               <thead>
-                <tr><th>Unit</th><th>Status</th><th>Where</th><th>Problem</th><th>Stage</th><th>Time</th><th>ETA</th><th>Flags</th>{!tv && <th>Actions</th>}</tr>
+                <tr><th>Unit</th><th>Status</th><th>Where</th><th>Problem</th><th>Stage</th><th>Time</th><th>ETA</th><th>Flags</th></tr>
               </thead>
               <tbody>{tableRows.map(row)}</tbody>
             </table>
@@ -385,7 +361,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </p>
       )}
 
-      {sheet && <FlagSheet asset={sheet.asset} initial={sheet.initial} onClose={() => setSheet(null)} />}
     </div>
   );
 }

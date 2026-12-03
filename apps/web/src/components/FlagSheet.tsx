@@ -56,7 +56,7 @@ import { ParkControl } from '../screens/UnitScreen';
  * button) shows the down form; `initial: 'flag'` (Add flag) shows the standby flags and Park. Opened from the row itself it first
  * asks which. A down unit shows its own panel (stage, waiting flags, release).
  */
-export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' | 'release' | 'stage' | 'more' }) {
+export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' }) {
   const app = useApp();
   const plant = asset.assetClass === 'fixed_plant';
   const flag = (plant ? app.plant.flags : app.flags).find((f) => f.unitId === asset.id && (f.state === 'open' || f.state === 'proposed'));
@@ -100,7 +100,7 @@ export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: 
           </>
         )}
         {flag?.state === 'proposed' && (plant ? <PlantProposalPanel asset={asset} flag={flag} /> : <ProposalPanel asset={asset} flag={flag} />)}
-        {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} startWith={initial === 'release' ? 'release' : initial === 'stage' ? 'stage' : 'none'} />}
+        {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} startWith={initial === 'release' || initial === 'stage' || initial === 'flags' ? initial : 'none'} />}
         {!(mode === 'more' && !flag) && <p className="small muted" style={{ marginTop: 24 }}>
           {plant ? <a href="#/plant" onClick={onClose}>Open plant overview →</a> : <a href={`#/unit/${asset.id}`} onClick={onClose}>Open unit page →</a>}
         </p>}
@@ -506,11 +506,11 @@ function PlantProposalPanel({ asset, flag }: { asset: Asset; flag: DownFlag }) {
 
 // ---------- open flag ----------
 
-function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Asset; flag: DownFlag; onDone: () => void; startWith?: 'none' | 'release' | 'stage' }) {
+function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Asset; flag: DownFlag; onDone: () => void; startWith?: 'none' | 'release' | 'stage' | 'flags' }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const [r, setR] = useState<CommandResult | null>(null);
-  const [mode, setMode] = useState<'none' | 'stage' | 'move' | 'release' | 'switch' | 'void' | 'eta'>(startWith);
+  const [mode, setMode] = useState<'none' | 'stage' | 'flags' | 'move' | 'release' | 'switch' | 'void' | 'eta'>(startWith);
   const cur = currentStage(flag);
   const loc = currentLocation(flag);
   const eta = flag.etas.at(-1);
@@ -578,16 +578,18 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
               </p>
             )}
           </div>
-          {asset.assetClass !== 'fixed_plant' && <WaitPanel asset={asset} />}
         </>
       )}
+
+      {mode === 'flags' && asset.assetClass !== 'fixed_plant' && <WaitPanel asset={asset} />}
 
       <Result r={r} />
 
       {menu && (
         <>
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <button className="btn" disabled={!canStage} onClick={() => setMode('stage')}>Stage and flags</button>
+            <button className="btn" disabled={!canStage} onClick={() => setMode('stage')}>Stage</button>
+            {asset.assetClass !== 'fixed_plant' && <button className="btn" disabled={!can(app.actor, 'set_waits', asset.fleet)} onClick={() => setMode('flags')}>Flags</button>}
             {asset.assetClass !== 'fixed_plant' && <button className="btn" disabled={!canMove} onClick={() => setMode('move')}>Move</button>}
             <button className="btn" disabled={!canFlag} onClick={() => setMode('eta')}>ETA</button>
             <button className="btn" disabled={!can(app.actor, 'reclassify_flag', asset.fleet)} onClick={() => setMode('switch')}>Switch type</button>
