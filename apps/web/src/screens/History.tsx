@@ -1,9 +1,9 @@
 // Asset history (docs/asset-history.md): every place a unit sat during a stop, fleet-wide.
 // Search, date range, sortable columns, paging and CSV export. The rows come from core; nothing is changed here.
 
-import { PAGE_SIZES, fmtHrs, historyCsv, historyRows, pageOf, searchRows, siteDay, sortRows, type HistorySortKey, type SortDir } from '@mr/core';
+import { EVENT_KIND_LABELS, PAGE_SIZES, eventHistoryCsv, eventHistoryRows, fmtHrs, historyCsv, historyRows, pageOf, searchEventRows, searchRows, siteDay, sortEventRows, sortRows, type HistoryEventKind, type EventSortKey, type HistorySortKey, type SortDir } from '@mr/core';
 import { useMemo, useState } from 'react';
-import { fromLocalInput, toLocalInput } from '../format';
+import { fmtHours, fromLocalInput, siteTime, toLocalInput } from '../format';
 import { useApp } from '../store';
 
 const DAY = 864e5;
@@ -18,7 +18,7 @@ const COLUMNS: { key: HistorySortKey; label: string; num?: boolean }[] = [
   { key: 'hours', label: 'Duration', num: true },
 ];
 
-export function History() {
+function PlacesHistory() {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   // The range is typed in site time. It starts at 7 days back from the page's first draw, and "now" moves on without it.
@@ -121,6 +121,149 @@ export function History() {
           <button className="btn" disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)}>Next</button>
         </span>
       </div>
+    </div>
+  );
+}
+
+
+const download = (rows: string[][], name: string) => {
+  const csv = rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+};
+
+const EV_COLUMNS: { key: EventSortKey; label: string; num?: boolean }[] = [
+  { key: 'unit', label: 'Unit' }, { key: 'model', label: 'Model' }, { key: 'kind', label: 'Type' }, { key: 'what', label: 'System / reason' },
+  { key: 'place', label: 'Place' }, { key: 'start', label: 'Down since' }, { key: 'end', label: 'Out' },
+  { key: 'down', label: 'Down', num: true }, { key: 'repair', label: 'In repair', num: true }, { key: 'waiting', label: 'Waiting', num: true },
+];
+const RANGES: { label: string; days: number }[] = [{ label: '7 days', days: 7 }, { label: '30 days', days: 30 }, { label: '90 days', days: 90 }, { label: '1 year', days: 365 }];
+
+/** One row per downtime event for every unit (Ope, 3 Dec 2026): filters by equipment type, model, type and state; click a row for the event. */
+function EventsHistory() {
+  const app = useApp();
+  const tz = app.ds.site.timeZone;
+  const [from, setFrom] = useState(() => toLocalInput(new Date(Date.parse(app.now) - 30 * DAY).toISOString(), tz));
+  const [to, setTo] = useState(() => toLocalInput(app.now, tz));
+  const [text, setText] = useState('');
+  const [voided, setVoided] = useState(false);
+  const [fleet, setFleet] = useState('');
+  const [model, setModel] = useState('');
+  const [kind, setKind] = useState<'' | HistoryEventKind>('');
+  const [state, setState] = useState<'' | 'open' | 'released'>('');
+  const [onlyFailures, setOnlyFailures] = useState(false);
+  const [sort, setSort] = useState<{ key: EventSortKey; dir: SortDir }>({ key: 'start', dir: 'desc' });
+  const [perPage, setPerPage] = useState<number>(25);
+  const [page, setPage] = useState(1);
+  const fromIso = from ? fromLocalInput(from, tz) : null;
+  const toIso = to ? fromLocalInput(to, tz) : null;
+  const bad = fromIso && toIso && Date.parse(fromIso) >= Date.parse(toIso);
+  const all = useMemo(
+    () => (fromIso && toIso && !bad ? eventHistoryRows({ assets: app.ds.assets, flags: app.flags, rules: app.rules, shopLines: app.ds.shopLines, now: app.now }, { from: fromIso, to: toIso, includeVoided: voided }) : []),
+    [app.ds.assets, app.ds.shopLines, app.flags, app.rules, app.now, fromIso, toIso, bad, voided],
+  );
+  const fleets = useMemo(() => [...new Set(all.map((r) => r.fleet))].sort(), [all]);
+  const models = useMemo(() => [...new Set(all.filter((r) => !fleet || r.fleet === fleet).map((r) => r.model))].sort(), [all, fleet]);
+  const shown = useMemo(() => {
+    const f = all.filter((r) => (!fleet || r.fleet === fleet) && (!model || r.model === model) && (!kind || r.kind === kind) && (!state || r.state === state) && (!onlyFailures || r.isFailure));
+    return sortEventRows(searchEventRows(f, text), sort.key, sort.dir);
+  }, [all, fleet, model, kind, state, onlyFailures, text, sort]);
+  const pg = pageOf(shown, page, perPage);
+  const totalDown = shown.filter((r) => r.counted).reduce((t, r) => t + r.downH, 0);
+  const reset = () => setPage(1);
+  const toggleSort = (key: EventSortKey) => { setSort((x) => (x.key === key ? { key, dir: x.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: ['start', 'end', 'down', 'repair', 'waiting'].includes(key) ? 'desc' : 'asc' })); reset(); };
+  const chip = (label: string, on: boolean, set: () => void) => <button type="button" className="chip" aria-pressed={on} onClick={() => { set(); reset(); }}>{label}</button>;
+  return (
+    <>
+      <section className="card hist-controls">
+        <label className="field hist-search">Search
+          <input value={text} onChange={(e) => { setText(e.target.value); reset(); }} placeholder="Unit, model, system, place, work order" />
+        </label>
+        <label className="field">From<input type="datetime-local" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} /></label>
+        <label className="field">To<input type="datetime-local" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} /></label>
+        <button className="btn primary" onClick={() => download(eventHistoryCsv(shown, tz), `unit-history-${siteDay(fromIso ?? app.now, tz)}-to-${siteDay(toIso ?? app.now, tz)}.csv`)} disabled={!shown.length}>Export</button>
+      </section>
+      {bad && <div className="errors" role="alert"><div>The start date must be before the end date.</div></div>}
+      <div className="chips" aria-label="Range">
+        {RANGES.map((r) => chip(`Last ${r.label}`, false, () => { setFrom(toLocalInput(new Date(Date.parse(app.now) - r.days * DAY).toISOString(), tz)); setTo(toLocalInput(app.now, tz)); }))}
+      </div>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+        <div className="chips" aria-label="Equipment type">
+          {chip('All equipment', fleet === '', () => { setFleet(''); setModel(''); })}
+          {fleets.map((f) => chip(f, fleet === f, () => { setFleet(f); setModel(''); }))}
+        </div>
+        <label className="small">Model <select value={model} onChange={(e) => { setModel(e.target.value); reset(); }}><option value="">All</option>{models.map((m) => <option key={m}>{m}</option>)}</select></label>
+        <div className="chips" aria-label="Type">
+          {chip('Any type', kind === '', () => setKind(''))}
+          {(['unscheduled', 'scheduled', 'multi'] as const).map((k) => chip(EVENT_KIND_LABELS[k], kind === k, () => setKind(k)))}
+        </div>
+        <div className="chips" aria-label="State">
+          {chip('Any state', state === '', () => setState(''))}{chip('Still down', state === 'open', () => setState('open'))}{chip('Released', state === 'released', () => setState('released'))}
+        </div>
+        <label className="small"><input type="checkbox" checked={onlyFailures} onChange={(e) => { setOnlyFailures(e.target.checked); reset(); }} /> Failures only</label>
+        <label className="small"><input type="checkbox" checked={voided} onChange={(e) => { setVoided(e.target.checked); reset(); }} /> Include voided and proposed</label>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>{shown.length} events · {fmtHours(totalDown)} down · click a row to open the event</p>
+      <div className="table-wrap" style={{ maxHeight: 'none' }}>
+        <table>
+          <thead><tr>
+            {EV_COLUMNS.map((c) => (
+              <th key={c.key} className={c.num ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                <button type="button" className="linklike hist-sort" onClick={() => toggleSort(c.key)}>{c.label}<span aria-hidden="true"> {sort.key === c.key ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button>
+              </th>
+            ))}
+            <th>Work order</th>
+          </tr></thead>
+          <tbody>
+            {pg.rows.map((r) => (
+              <tr key={r.key} tabIndex={0} style={{ cursor: 'pointer', ...(r.counted ? {} : { opacity: 0.55, textDecoration: 'line-through' }) }}
+                onClick={() => { window.location.hash = `#/event/${r.key}`; }} onKeyDown={(e) => { if (e.key === 'Enter') window.location.hash = `#/event/${r.key}`; }}>
+                <td><a href={`#/unit/${r.unitId}`} onClick={(e) => e.stopPropagation()}>{r.unitNumber}</a></td>
+                <td>{r.model}</td>
+                <td>{r.kind === 'multi' ? <span className="status stale" title="Moved between scheduled and unscheduled">◆ Multi</span> : r.kind === 'scheduled' ? '▲ Scheduled' : '■ Unscheduled'}
+                  {r.kind === 'multi' && <div className="small muted">▲ {fmtHours(r.scheduledH)} · ■ {fmtHours(r.unscheduledH)}</div>}</td>
+                <td>{r.what}{r.isFailure ? <span className="small muted"> · failure</span> : null}</td>
+                <td>{r.place}</td>
+                <td>{siteTime(r.start, tz, true)}</td>
+                <td>{r.end ? siteTime(r.end, tz, true) : <strong>still down</strong>}</td>
+                <td className="num">{fmtHours(r.downH)}</td>
+                <td className="num">{fmtHours(r.inRepairH)}</td>
+                <td className="num">{fmtHours(r.waitingH)}</td>
+                <td>{r.workOrders.join(', ') || '—'}</td>
+              </tr>
+            ))}
+            {!pg.rows.length && <tr><td colSpan={EV_COLUMNS.length + 1} className="muted">No events match these filters in this range.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="hist-pager">
+        <label className="small">Rows per page{' '}<select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); reset(); }}>{PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+        <span className="muted small">{pg.total} rows</span>
+        <span className="hist-pages">
+          <button className="btn" disabled={pg.page <= 1} onClick={() => setPage(pg.page - 1)}>Previous</button>
+          <strong aria-live="polite">{pg.page} / {pg.pages}</strong>
+          <button className="btn" disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)}>Next</button>
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** History of all units: events (default) or every place a unit sat. */
+export function History() {
+  const [view, setView] = useState<'events' | 'places'>('events');
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <h2>History of all units</h2>
+        <div className="chips">
+          <button className="chip" aria-pressed={view === 'events'} onClick={() => setView('events')}>Events</button>
+          <button className="chip" aria-pressed={view === 'places'} onClick={() => setView('places')}>Places</button>
+        </div>
+      </div>
+      {view === 'events' ? <EventsHistory /> : <PlacesHistory />}
     </div>
   );
 }

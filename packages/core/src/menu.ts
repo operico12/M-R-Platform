@@ -21,7 +21,6 @@ export const MENU_PAGES: MenuPage[] = [
   { href: '#/lines', label: 'Shop lines', group: 'today', words: 'bays workshop' },
   { href: '#/plant', label: 'Plant overview', group: 'today', words: 'fixed plant' },
   { href: '#/alerts', label: 'Alerts', group: 'today' },
-  { href: '#/tv', label: 'TV mode', group: 'today', words: 'screen display' },
   { href: '#/units', label: 'Units', group: 'assets', words: 'trucks equipment assets' },
   { href: '#/history', label: 'Asset history', group: 'assets', words: 'historical records downs log past stops export' },
   { href: '#/components', label: 'Components', group: 'assets', words: 'engines life' },
