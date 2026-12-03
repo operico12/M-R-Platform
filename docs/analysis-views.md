@@ -45,6 +45,6 @@ Failure events per component (`release.component`, "Not recorded" when none) wit
 ## Page layout (Ope, 3 Dec 2026)
 
 - Header: title and period on the left; Copy link, Raise action, Start RCA and Start project on the right (they are not filters).
-- Filter bar: range, Model, Unit, Type, System, Component, then "More filters" for the rest (open while any of them is in use). Active filters show as removable chips.
+- Filter bar: one date-range dropdown (Last 7 / 28 / 90 days, or Choose dates…), Equipment type (the unit's fleet: haul trucks, dozers, graders…), Model, Unit, Type, System, Component, then "More filters" for the rest (open while any of them is in use). Active filters show as removable chips.
 - KPI tiles always show; MTBF carries its unit.
 - Three sections: Summary (horizontal top-10 Pareto with share, where the time goes, by week), Reliability (trends, levels, heatmap, failure modes, top 10, bad actors, repeats, coding), Events (search, 25 a page, click a row to open the event, CSV of all).
