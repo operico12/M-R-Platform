@@ -86,7 +86,7 @@ function NewRca({ query }: { query: string }) {
   };
   return (
     <div className="stack" style={{ maxWidth: 640 }}>
-      <div className="page-head"><h2>New root cause analysis</h2></div>
+      <div className="page-head"><button type="button" className="btn" onClick={() => window.history.back()} aria-label="Back">← Back</button><h2>New root cause analysis</h2></div>
       <section className="card">
         <label className="field"><span>Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
         <label className="field"><span>Problem statement: what, where, when, how big</span>

@@ -618,3 +618,14 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 
 /* A failed save must be seen even with a side sheet open (Ope, 3 Dec 2026: the change just bounced back). */
 .sync-error { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1000; max-width: min(720px, calc(100vw - 24px)); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); background: var(--surface, #1b1f27); }
+
+/* Notes card: tabs, chat-style bubbles, composer at the bottom (Ope, 3 Dec 2026). */
+.us-tabs { display: flex; border: 1px solid var(--border, #3a4150); border-radius: 6px; overflow: hidden; margin: 8px 0 12px; }
+.us-tabs button { flex: 1; padding: 8px 10px; background: transparent; border: 0; border-right: 1px solid var(--border, #3a4150); color: inherit; cursor: pointer; font: inherit; }
+.us-tabs button:last-child { border-right: 0; }
+.us-tabs button.on { background: var(--accent, #3b5b92); color: #fff; font-weight: 600; }
+.us-bubbles { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; margin-bottom: 12px; }
+.us-bubble { background: rgba(127, 135, 150, 0.22); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; }
+.us-bubble-meta { margin-top: 3px; }
+.us-composer { border-top: 1px solid var(--border, #3a4150); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.us-composer textarea { width: 100%; }

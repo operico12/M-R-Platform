@@ -464,6 +464,53 @@ export function moveLocation(ctx: FlagContext, flag: DownFlag, input: LocationIn
   return { ok: true, flags: [after], audit: [audit(ctx, 'move_location', flag, after, input.reason, at)], warnings: lc.warnings };
 }
 
+// ---------- correct a stage or place time ----------
+
+/**
+ * Correct when a stage or a place began (Ope, 3 Dec 2026: "still no option to change this"). Moves the From of one row,
+ * and the To of the row before it when they met. Row 0 is the start of the stop itself, so the stop and the first row of
+ * the other table move with it. A reason is required and the change is audited with the old and new flag. Nothing is deleted.
+ */
+export function correctStart(
+  ctx: FlagContext,
+  flag: DownFlag,
+  input: { kind: 'stage' | 'location'; index: number; start: Iso; reason: string },
+): CommandResult {
+  if (flag.state !== 'open' && flag.state !== 'released') return fail('Only an open or released stop can be corrected.');
+  const perm = input.kind === 'stage' ? 'update_stage' : 'move_location';
+  if (!can(ctx.actor, perm, areaOf(ctx))) return fail(input.kind === 'stage' ? 'You cannot update the stage for this unit.' : 'You cannot change the location for this unit.');
+  if (!input.reason.trim()) return fail('A reason is required to correct a time.');
+  const rows: Array<{ start: Iso; end?: Iso | null }> = input.kind === 'stage' ? flag.stages : flag.locations;
+  const row = rows[input.index];
+  if (!row) return fail('That row does not exist.');
+  const start = input.start;
+  if (Number.isNaN(ms(start))) return fail('That time is not valid.');
+  const errs = backdateErrors(ctx, start);
+  const prev = rows[input.index - 1];
+  const rowEnd = row.end == null ? ms(ctx.now) : ms(row.end);
+  if (ms(start) >= rowEnd) errs.push('It must start before the row ends.');
+  const joined = !!prev && prev.end != null && ms(prev.end) === ms(row.start);
+  if (prev && ms(start) <= ms(prev.start)) errs.push('It must start after the row before it started.');
+  if (prev && !joined && prev.end != null && ms(start) < ms(prev.end)) errs.push('It cannot start before the row before it ended.');
+  const first = input.index === 0;
+  if (first) {
+    if (flag.linkedFromFlagId) errs.push('This stop continues an earlier one. Change the time on the stop it came from.');
+    if (!can(ctx.actor, 'set_clear_flag', areaOf(ctx))) errs.push('Only those who can mark a unit down can move when the stop started.');
+    errs.push(...overlapErrors(ctx, start, flag.id));
+  }
+  if (errs.length) return fail(...errs);
+  const retime = <T extends { start: Iso; end?: Iso | null }>(list: T[], i: number): T[] =>
+    list.map((x, j) => (j === i ? { ...x, start } : j === i - 1 && joined ? { ...x, end: start } : x));
+  const oldStart = flag.start;
+  const moveFirst = <T extends { start: Iso }>(list: T[]): T[] => list.map((x, j) => (j === 0 && ms(x.start) === ms(oldStart) ? { ...x, start } : x));
+  let stages = flag.stages;
+  let locations = flag.locations;
+  if (input.kind === 'stage') { stages = retime(stages, input.index); if (first) locations = moveFirst(locations); }
+  else { locations = retime(locations, input.index); if (first) stages = moveFirst(stages); }
+  const after: DownFlag = { ...flag, start: first ? start : flag.start, stages, locations };
+  return { ok: true, flags: [after], audit: [audit(ctx, input.kind === 'stage' ? 'correct_stage_time' : 'correct_place_time', flag, after, input.reason, start)], warnings: [] };
+}
+
 // ---------- T7 switch type ----------
 
 export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; reason: string; reasonCode?: string; system?: string; to?: 'scheduled' | 'unscheduled'; closedSystem?: string }): CommandResult {
