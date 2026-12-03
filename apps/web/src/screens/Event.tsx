@@ -50,10 +50,10 @@ export function EventPage({ id }: { id: string }) {
         {real && can(app.actor, 'run_rcas') && (rcas.length
           ? <a className="btn" style={linkBtn} href={`#/rca/${rcas[0]!.id}`}>Open RCA</a>
           : <button className="btn primary" onClick={raiseRca}>Raise RCA</button>)}
-        {f.state === 'open' && can(app.actor, 'set_waits', a.fleet) && <button className="btn" onClick={() => setSheet(true)}>Add flag</button>}
+        {f.state === 'open' && can(app.actor, 'update_stage', a.fleet) && <button className="btn" onClick={() => setSheet(true)}>Change stage</button>}
         {real && can(app.actor, 'create_actions') && <a className="btn" style={linkBtn} href={newHref('actions', { kind: 'flag', unitId: a.id, flagId: f.id })}>Raise action</a>}
       </div>
-      {sheet && <FlagSheet asset={a} initial="flags" onClose={() => setSheet(false)} />}
+      {sheet && <FlagSheet asset={a} initial="stage" onClose={() => setSheet(false)} />}
       <div className="trust">
         <span>Down {siteTime(start, tz, true)}</span>
         <span>{f.end ? `Out ${siteTime(f.end, tz, true)}` : 'Still down'}</span>

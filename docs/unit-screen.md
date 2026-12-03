@@ -97,3 +97,12 @@ notes**, the **history** of the event with up to 250 earlier items of the unit b
 
 A down unit lists every action in the header: Release, Add flag, Stage, Move, ETA, Switch type, Void, Raise action. Each opens the
 sheet on only that panel. There is no More menu.
+
+## Waiting is a stage; flags are for operational units (Ope, 3 Dec 2026)
+
+On a scheduled or unscheduled stop there is no separate "waiting for" list. The Stage panel holds everything: In repair, Waiting for
+crew / a line / parts / labour, and Waiting other, which asks "Waiting for what?" from the D12 list (`waitingOtherReasons`, now including
+the old tags: Lowboy or transport, Operator, Management decision, Tools or equipment, Specialist or contractor, Engineering or
+information, Approval or permit, Access or safety clearance, Other). One stage runs at a time. The header's Add flag shows on
+operational units only (standby, parked). The event page has Change stage instead of Add flag. Waits already on record still show in
+the history and the old tags can still be ended from Switch type. No migration; see `docs/a7-open-questions.md` (D12).
