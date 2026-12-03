@@ -4,7 +4,7 @@
 import { EMPTY_FILTER, SYSTEMS, type AnalyticsFilter, type Dataset, type RangePreset } from '@mr/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-export type ListKey = 'models' | 'units' | 'types' | 'systems' | 'components' | 'modes' | 'where' | 'lines' | 'detection' | 'shifts' | 'crews' | 'weekdays';
+export type ListKey = 'fleets' | 'models' | 'units' | 'types' | 'systems' | 'components' | 'modes' | 'where' | 'lines' | 'detection' | 'shifts' | 'crews' | 'weekdays';
 
 export interface Option { value: string; label: string }
 
@@ -12,6 +12,7 @@ export function filterOptions(ds: Dataset): Record<ListKey, { title: string; opt
   const uniq = (xs: Array<string | undefined>) => [...new Set(xs.filter((x): x is string => !!x))].sort();
   const systems = uniq([...Object.keys(SYSTEMS), ...ds.flags.map((f) => f.release?.system ?? f.system)]);
   return {
+    fleets: { title: 'Equipment type', options: uniq(ds.assets.map((a) => a.fleet)).map((v) => ({ value: v, label: v })) },
     models: { title: 'Model', options: uniq(ds.assets.map((a) => a.model)).map((v) => ({ value: v, label: v })) },
     units: { title: 'Unit', options: [...ds.assets].sort((a, b) => a.unitNumber.localeCompare(b.unitNumber)).map((a) => ({ value: a.id, label: a.unitNumber })) },
     types: { title: 'Type', options: [{ value: 'unscheduled', label: 'Unscheduled' }, { value: 'scheduled', label: 'Scheduled' }] },
@@ -83,10 +84,18 @@ export function FilterBar({ ds, value, onChange, matched, extra, primary }: { ds
   return (
     <section className="card" aria-label="Filters">
       <div className="filterbar" ref={bar}>
-        {PRESETS.map(([p, l]) => (
-          <button key={p} className="chip" style={{ minHeight: 40 }} aria-pressed={'preset' in range && range.preset === p} onClick={() => set({ range: { preset: p } })}>{l}</button>
-        ))}
-        <button className="chip" style={{ minHeight: 40 }} aria-pressed={custom} onClick={() => !custom && set({ range: { from: isoDay(ds.site.timeZone, -28), to: isoDay(ds.site.timeZone, 0) } })}>Dates…</button>
+        <label className="small" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+          <span className="sr-only">Date range</span>
+          <select className="range-select" aria-label="Date range" value={custom ? 'custom' : (range as { preset: RangePreset }).preset}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === 'custom') { if (!custom) set({ range: { from: isoDay(ds.site.timeZone, -28), to: isoDay(ds.site.timeZone, 0) } }); }
+              else set({ range: { preset: v as RangePreset } });
+            }}>
+            {PRESETS.map(([p, l]) => <option key={p} value={p}>Last {l}</option>)}
+            <option value="custom">Choose dates…</option>
+          </select>
+        </label>
         {'from' in range && (
           <>
             <input type="date" aria-label="From" value={range.from} max={range.to} onChange={(e) => e.target.value && set({ range: { from: e.target.value, to: range.to } })} />

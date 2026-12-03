@@ -656,3 +656,5 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .an-events tr.clickable:hover td { background: var(--surface-2); }
 .reliab-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s2); padding-bottom: 4px; }
 .reliab-tabs .chip { flex-shrink: 0; }
+
+.range-select { min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); font-weight: 600; }

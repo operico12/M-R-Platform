@@ -99,7 +99,7 @@ export function Analysis({ query }: { query: string }) {
         </div>
       </div>
 
-      <FilterBar ds={app.ds} value={filter} onChange={setFilter} matched={`${a.events.length} events matched`} primary={['models', 'units', 'types', 'systems', 'components']} />
+      <FilterBar ds={app.ds} value={filter} onChange={setFilter} matched={`${a.events.length} events matched`} primary={['fleets', 'models', 'units', 'types', 'systems', 'components']} />
 
       <div className="grid kpis">
         <Tile label="Physical availability" v={fmtPct(a.kpis.pa)} sub="Selected units and dates" />
