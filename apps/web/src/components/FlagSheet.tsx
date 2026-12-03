@@ -56,7 +56,7 @@ import { ParkControl } from '../screens/UnitScreen';
  * button) shows the down form; `initial: 'flag'` (Add flag) shows the standby flags and Park. Opened from the row itself it first
  * asks which. A down unit shows its own panel (stage, waiting flags, release).
  */
-export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' }) {
+export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' | 'move' | 'eta' | 'switch' | 'void' }) {
   const app = useApp();
   const plant = asset.assetClass === 'fixed_plant';
   const flag = (plant ? app.plant.flags : app.flags).find((f) => f.unitId === asset.id && (f.state === 'open' || f.state === 'proposed'));
@@ -100,7 +100,7 @@ export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: 
           </>
         )}
         {flag?.state === 'proposed' && (plant ? <PlantProposalPanel asset={asset} flag={flag} /> : <ProposalPanel asset={asset} flag={flag} />)}
-        {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} startWith={initial === 'release' || initial === 'stage' || initial === 'flags' ? initial : 'none'} />}
+        {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} startWith={initial === 'release' || initial === 'stage' || initial === 'flags' || initial === 'move' || initial === 'eta' || initial === 'switch' || initial === 'void' ? initial : 'none'} />}
         {!(mode === 'more' && !flag) && <p className="small muted" style={{ marginTop: 24 }}>
           {plant ? <a href="#/plant" onClick={onClose}>Open plant overview →</a> : <a href={`#/unit/${asset.id}`} onClick={onClose}>Open unit page →</a>}
         </p>}
@@ -506,7 +506,7 @@ function PlantProposalPanel({ asset, flag }: { asset: Asset; flag: DownFlag }) {
 
 // ---------- open flag ----------
 
-function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Asset; flag: DownFlag; onDone: () => void; startWith?: 'none' | 'release' | 'stage' | 'flags' }) {
+function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Asset; flag: DownFlag; onDone: () => void; startWith?: 'none' | 'release' | 'stage' | 'flags' | 'move' | 'eta' | 'switch' | 'void' }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const [r, setR] = useState<CommandResult | null>(null);

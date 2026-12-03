@@ -60,7 +60,7 @@ export function UnitPage({ id }: { id: string }) {
   const [page, setPage] = useState(1);
   const [view, setView] = useState<'down' | 'operational'>('down');
   const [showParked, setShowParked] = useState(true);
-  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' } | null>(null);
+  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' | 'move' | 'eta' | 'switch' | 'void' } | null>(null);
   // Stops marked in the Down flags table, to raise one RCA over them.
   const [marked, setMarked] = useState<string[]>([]);
   if (!a) return <p>Unit not found.</p>;
@@ -95,7 +95,7 @@ export function UnitPage({ id }: { id: string }) {
         <span className="muted">{a.model} · {a.fleet} · serial {a.serial} · {a.externalAssetId}</span>
         <span className={`status ${s.status === 'parked' ? 'stale' : s.status}`}>{STATUS_WORD[s.status]}</span>
         {since && <span className="small muted">{s.flag ? '↓ down' : '↑ up'} {fmtHours(hoursSince(since, app.now))}</span>}
-        {/* Ope, 3 Dec 2026: every action lives here, not on the board. Up: Mark down, Add flag. Down: Release, Add flag, More. Parked: Return to service too. */}
+        {/* Ope, 3 Dec 2026: every action lives here, not on the board. Up: Mark down, Add flag. Down: Release, Add flag, Stage, Move, ETA, Switch type, Void. Parked: Return to service too. */}
         {!s.flag && (can(app.actor, 'set_clear_flag', a.fleet) || canPropose(app.actor, 'set_clear_flag', a.fleet)) && (
           <button className="btn primary" onClick={() => setSheet({ asset: a, initial: 'down' })}>{can(app.actor, 'set_clear_flag', a.fleet) ? 'Mark down' : 'Propose down'}</button>
         )}
@@ -105,7 +105,20 @@ export function UnitPage({ id }: { id: string }) {
         {(s.flag ? can(app.actor, 'set_waits', a.fleet) : can(app.actor, 'set_standby', a.fleet) || can(app.actor, 'set_lifecycle', a.fleet)) && (
           <button className="btn" onClick={() => setSheet({ asset: a, initial: s.flag ? 'flags' : 'flag' })}>Add flag</button>
         )}
-        {s.flag && <button className="btn" onClick={() => setSheet({ asset: a, initial: 'more' })}>More</button>}
+        {s.flag?.state === 'open' && (() => {
+          // Every action for a down unit sits here; no More menu (Ope, 3 Dec 2026).
+          const act = (label: string, initial: 'stage' | 'move' | 'eta' | 'switch' | 'void', ok: boolean, cls = 'btn') => <button key={label} className={cls} disabled={!ok} onClick={() => setSheet({ asset: a, initial })}>{label}</button>;
+          const plantUnit = a.assetClass === 'fixed_plant';
+          return (
+            <>
+              {act('Stage', 'stage', can(app.actor, 'update_stage', a.fleet))}
+              {!plantUnit && act('Move', 'move', can(app.actor, 'move_location', a.fleet))}
+              {act('ETA', 'eta', can(app.actor, 'set_clear_flag', a.fleet))}
+              {act('Switch type', 'switch', can(app.actor, 'reclassify_flag', a.fleet))}
+              {act('Void', 'void', can(app.actor, 'void_flag', a.fleet), 'btn danger')}
+            </>
+          );
+        })()}
         {!s.flag && s.status === 'parked' && can(app.actor, 'set_lifecycle', a.fleet) && (
           <button className="btn" onClick={() => { const r = app.runLifecycle(a, (c) => returnToService(c, {})); setActionError(r.ok ? null : (r.errors ?? ['That could not be done.']).join(' ')); }}>Return to service</button>
         )}
