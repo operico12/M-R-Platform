@@ -245,7 +245,7 @@ describe('Type switch and PM overrun (R7, R8, D4, D5)', () => {
     down(s, L('2026-10-26 06:00'), { type: 'scheduled', reasonCode: 'PM 500', plannedDurationHours: 8, location: { kind: 'shop_line', shopLineId: 'L1' } });
     const al = activeAlerts({ assets: [s.asset], flags: s.flags, smu: [], rules, calendar: cal, now: L('2026-10-26 14:30') });
     expect(al.some((a) => a.kind === 'pm_overrun')).toBe(true);
-    s.apply(switchType(s.ctx(L('2026-10-26 14:30')), s.open, { reason: 'Cracked frame found at PM', reasonCode: 'Defect found at PM', system: 'Frame' }));
+    s.apply(switchType(s.ctx(L('2026-10-26 14:30')), s.open, { reason: 'Cracked frame found at PM', reasonCode: 'Defect found at PM', system: 'Frame', details: { pmOrWorkOrder: 'PM250', repairSummary: 'PM work so far', findings: 'Cracked frame' } }));
     s.apply(release(s.ctx(L('2026-10-26 20:30')), s.open, { details: { ...UNSCHED_RELEASE, system: 'Frame', detectionMethod: 'pm' } }));
     return s;
   }

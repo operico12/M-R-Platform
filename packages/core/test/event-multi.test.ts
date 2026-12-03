@@ -6,12 +6,14 @@ import { historyBeforeEvent, historyOfEvent, type HistoryItem } from '../src/uni
 import { L, Store, truck } from './helpers.js';
 
 const at = (hhmm: string) => L(`2026-10-26 ${hhmm}`);
+const UNSCHED = { system: 'Hydraulics', component: 'Pump', failureModes: ['Leak'], repairSummary: 'Replaced hose', workOrder: 'WO1' };
+const SCHED = { pmOrWorkOrder: 'PM250', repairSummary: 'PM done so far', findings: 'None' };
 
 describe('Multi events: a type switch keeps one event with the time of both types', () => {
   const s = new Store(truck('ht1'));
   s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Breakdown', system: 'Hydraulics', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
   const first = s.flags[0]!;
-  s.apply(switchType(s.ctx(at('10:00')), first, { reason: 'Found during PM' }));
+  s.apply(switchType(s.ctx(at('10:00')), first, { reason: 'Found during PM', details: UNSCHED }));
   const now = at('12:00');
   const ev = buildEvents(s.flags, DEFAULT_FLAG_RULES, now);
 
@@ -51,12 +53,12 @@ describe('A second unscheduled problem closes the first and stays in the same ev
   };
   it('needs the issue of the new work', () => {
     const s = mk();
-    const r = switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'Steering also faulty', to: 'unscheduled' });
+    const r = switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'Steering also faulty', to: 'unscheduled', details: UNSCHED });
     expect(r.ok).toBe(false);
   });
   it('keeps each issue on its own flag, one event', () => {
     const s = mk();
-    s.apply(switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'Steering also faulty', to: 'unscheduled', system: 'Steering', closedSystem: 'Brakes' }));
+    s.apply(switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'Steering also faulty', to: 'unscheduled', system: 'Steering', details: { ...UNSCHED, system: 'Brakes' } }));
     expect(s.flags.map((f) => [f.type, f.system, f.state])).toEqual([['unscheduled', 'Brakes', 'released'], ['unscheduled', 'Steering', 'open']]);
     const ev = buildEvents(s.flags, DEFAULT_FLAG_RULES, at('12:00'));
     expect(ev).toHaveLength(1);
@@ -96,5 +98,17 @@ describe('What a unit waits for is a stage', () => {
     s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Breakdown', system: 'Hydraulics', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
     expect(changeStage(s.ctx(at('09:00')), s.flags[0]!, { stage: 'waiting_other', reason: 'Approval or permit', at: at('09:00') }).ok).toBe(true);
     expect(changeStage(s.ctx(at('09:00')), s.flags[0]!, { stage: 'waiting_other', reason: 'Lunch', at: at('09:00') }).ok).toBe(false);
+  });
+});
+
+describe('Switching asks for the repair details of the work being closed', () => {
+  it('refuses until the checklist passes, then keeps the details on the closed stop', () => {
+    const s = new Store(truck('ht5'));
+    s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Brake fault', system: 'Brakes', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
+    const no = switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'PM is due', to: 'scheduled' });
+    expect(no.ok).toBe(false);
+    s.apply(switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'PM is due', to: 'scheduled', details: UNSCHED }));
+    expect(s.flags[0]!.release?.repairSummary).toBe('Replaced hose');
+    expect(s.flags[0]!.workOrders).toContain('WO1');
   });
 });

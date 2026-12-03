@@ -631,14 +631,16 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
   const [reason, setReason] = useState('');
   const [to, setTo] = useState<'scheduled' | 'unscheduled'>(flag.type === 'scheduled' ? 'unscheduled' : 'scheduled');
   const [newSystem, setNewSystem] = useState('');
-  const [closedSystem, setClosedSystem] = useState(flag.system ?? '');
+  const known = flag.release ?? {};
+  const codes: Record<string, unknown> = plant ? PLANT_SYSTEMS : SYSTEMS;
+  const [d, setD] = useState<ReleaseDetails>({ ...known, system: known.system ?? (flag.system && codes[flag.system] ? flag.system : undefined), failureModes: known.failureModes ?? [], workOrder: known.workOrder ?? flag.workOrders[0], pmOrWorkOrder: known.pmOrWorkOrder ?? flag.workOrders[0] });
+  const missing = releaseChecklist(flag, d);
   const [ending, setEnding] = useState<string[]>(() => running.map((w) => w.id));
   const label = (code: string) => app.waitKinds.find((k) => k.code === code)?.label ?? code;
   const another = flag.type === 'unscheduled' && to === 'unscheduled';
-  const needClosed = flag.type === 'unscheduled' && !flag.system;
-  const ready = !!reason && (to !== 'unscheduled' || !!newSystem) && (!needClosed || !!closedSystem);
+  const ready = !!reason && (to !== 'unscheduled' || !!newSystem) && missing.length === 0;
   const go = () => {
-    const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason, to, system: to === 'unscheduled' ? newSystem : undefined, closedSystem: flag.type === 'unscheduled' ? closedSystem || undefined : undefined }));
+    const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason, to, system: to === 'unscheduled' ? newSystem : undefined, details: d }));
     setR(x);
     if (!x.ok) return;
     for (const id of ending) app.runWaits(asset, (c) => endWait(c, id, new Date().toISOString()));
@@ -656,9 +658,9 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
           <button key={t} className="chip" aria-pressed={to === t} onClick={() => setTo(t)}>{t === flag.type ? `Another ${t}` : `Switch to ${t}`}</button>
         ))}
       </div>
-      {flag.type === 'unscheduled' && (
-        <label className="field"><span>What was the issue on the work being closed?</span>{sysSelect(closedSystem, setClosedSystem)}</label>
-      )}
+      <h4 style={{ marginBottom: 4 }}>Repair details of the {flag.type} work being closed</h4>
+      <ReleaseFields asset={asset} flag={flag} d={d} setD={setD} />
+      {missing.length > 0 && <p className="small muted">Still needed: {missing.join(', ')}</p>}
       {to === 'unscheduled' && <label className="field"><span>What is the issue on the new unscheduled work?</span>{sysSelect(newSystem, setNewSystem)}</label>}
       <label className="field"><span>Reason</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {running.length > 0 && (
@@ -742,25 +744,14 @@ function ReasonPanel({ label, hint, onGo }: { label: string; hint: string; onGo:
   );
 }
 
-function ReleasePanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; onDone: () => void }) {
-  const app = useApp();
+/** The repair details of a stop: shared by Release and by Switch type, which closes the work being left (Ope, 3 Dec 2026). */
+function ReleaseFields({ asset, flag, d, setD }: { asset: Asset; flag: DownFlag; d: ReleaseDetails; setD: (d: ReleaseDetails) => void }) {
   const plant = asset.assetClass === 'fixed_plant';
   const codes: Record<string, { components: string[]; modes: string[] }> = plant ? PLANT_SYSTEMS : SYSTEMS;
-  const known = flag.release ?? {};
-  const s0 = known.system ?? flag.system;
-  const sys = s0 && codes[s0] ? s0 : '';
-  // Start from what was filled in while the stop was open (docs/unit-screen.md).
-  const [d, setD] = useState<ReleaseDetails>({ ...known, system: sys, failureModes: known.failureModes ?? [], workOrder: known.workOrder ?? flag.workOrders[0], pmOrWorkOrder: known.pmOrWorkOrder ?? flag.workOrders[0] });
-  const [reason, setReason] = useState('');
-  // Fixed plant: the historian may already show it running again; offer that as the release time.
-  const resumed = plant ? resumeAfter(app.plant.signals, asset.id, flag.start) : null;
-  const [atResume, setAtResume] = useState(!!resumed);
-  const missing = releaseChecklist(flag, d);
   const def = d.system ? codes[d.system] : undefined;
   const u = flag.type === 'unscheduled';
   return (
-    <div className="card">
-      <h3>Release checklist</h3>
+    <>
       {u ? (
         <>
           <label className="field"><span>Repair summary</span><textarea rows={2} value={d.repairSummary ?? ''} onChange={(e) => setD({ ...d, repairSummary: e.target.value })} /></label>
@@ -803,6 +794,28 @@ function ReleasePanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownF
         </>
       )}
       {!u && <label className="field"><span>Repair summary</span><textarea rows={2} value={d.repairSummary ?? ''} onChange={(e) => setD({ ...d, repairSummary: e.target.value })} /></label>}
+    </>
+  );
+}
+
+function ReleasePanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; onDone: () => void }) {
+  const app = useApp();
+  const plant = asset.assetClass === 'fixed_plant';
+  const codes: Record<string, { components: string[]; modes: string[] }> = plant ? PLANT_SYSTEMS : SYSTEMS;
+  const known = flag.release ?? {};
+  const s0 = known.system ?? flag.system;
+  const sys = s0 && codes[s0] ? s0 : '';
+  // Start from what was filled in while the stop was open (docs/unit-screen.md).
+  const [d, setD] = useState<ReleaseDetails>({ ...known, system: sys, failureModes: known.failureModes ?? [], workOrder: known.workOrder ?? flag.workOrders[0], pmOrWorkOrder: known.pmOrWorkOrder ?? flag.workOrders[0] });
+  const [reason, setReason] = useState('');
+  // Fixed plant: the historian may already show it running again; offer that as the release time.
+  const resumed = plant ? resumeAfter(app.plant.signals, asset.id, flag.start) : null;
+  const [atResume, setAtResume] = useState(!!resumed);
+  const missing = releaseChecklist(flag, d);
+  return (
+    <div className="card">
+      <h3>Release checklist</h3>
+      <ReleaseFields asset={asset} flag={flag} d={d} setD={setD} />
       {currentLocation(flag)?.kind === 'shop_yard' && (
         <label className="field"><span>Reason for releasing from the yard</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       )}

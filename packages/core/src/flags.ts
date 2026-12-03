@@ -513,7 +513,7 @@ export function correctStart(
 
 // ---------- T7 switch type ----------
 
-export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; reason: string; reasonCode?: string; system?: string; to?: 'scheduled' | 'unscheduled'; closedSystem?: string }): CommandResult {
+export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; reason: string; reasonCode?: string; system?: string; to?: 'scheduled' | 'unscheduled'; details?: ReleaseDetails }): CommandResult {
   if (flag.state !== 'open') return fail('Only an open flag can switch type.');
   if (!can(ctx.actor, 'reclassify_flag', areaOf(ctx))) return fail('You cannot switch the flag type.');
   if (!input.reason) return fail('A reason is required to switch type.');
@@ -521,7 +521,10 @@ export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; 
   // Ope 3 Dec 2026: a second unscheduled problem closes the first and stays in the same event. Its issue is required,
   // and the part being closed keeps its own issue (system) so each problem has its own failure data.
   if (to === 'unscheduled' && !input.system) return fail('Say what the issue is on the new unscheduled work.');
-  if (flag.type === 'unscheduled' && !(input.closedSystem ?? flag.system)) return fail('Say what the issue was on the unscheduled work being closed.');
+  // The work being closed needs its repair details first, the same checklist as a release (Ope, 3 Dec 2026).
+  const merged: ReleaseDetails = { ...flag.release, ...input.details };
+  const missing = releaseChecklist(flag, merged);
+  if (missing.length) return fail(`Repair details of the work being closed are incomplete: ${missing.join(', ')}.`);
   const at = input.at ?? ctx.now;
   const errs = backdateErrors(ctx, at);
   if (ms(at) <= ms(flag.start)) errs.push('The switch must be after the flag started.');
@@ -530,7 +533,10 @@ export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; 
     ...flag,
     state: 'released',
     end: at,
-    system: input.closedSystem ?? flag.system,
+    system: merged.system ?? flag.system,
+    release: merged,
+    releasedBy: ctx.actor.userId,
+    workOrders: (merged.workOrder ?? merged.pmOrWorkOrder) && !flag.workOrders.includes((merged.workOrder ?? merged.pmOrWorkOrder)!) ? [...flag.workOrders, (merged.workOrder ?? merged.pmOrWorkOrder)!] : flag.workOrders,
     stages: closeLast(flag.stages, at),
     locations: closeLast(flag.locations, at),
     notes: [flag.notes, `Closed by type switch: ${input.reason}`].filter(Boolean).join('\n'),

@@ -76,3 +76,15 @@ the time between downs, worked out from the stops, so nothing new is stored and 
   an earlier one (type switch) is changed on the earlier stop. Backdating limits (R4) and overlap with other stops (R3) apply.
   No migration: the existing flag save already carries stage and place times. No KPI formula changes.
 - New action, New project and New RCA pages have a Back button.
+
+## Changes of 3 Dec 2026, later (Ope)
+
+- **History** is the whole unit's history, newest first, the latest 150 items (or all), so notes from earlier events show too.
+  The Earlier notes tab is removed. The Event notes area has a fixed height: notes scroll above, the composer stays below, and an
+  empty list leaves the same space.
+- **Raise RCA** only opens the form. The stop is marked for investigation when the RCA is saved, not when the form is opened.
+- **Move** is on the event page (open stops), next to Change stage, for a new place: another shop line or bay, the yard, field, a tow.
+  A wash bay or tire shop is added as a shop line in Admin, then it can be chosen here. Change time still corrects when a row began.
+- **Switch type** asks for the repair details of the work being closed first (the same checklist as a release: system, component,
+  failure mode, repair summary and work order for unscheduled; PM or work order, repair summary and findings for scheduled). They are
+  kept on the closed stop. Rule: `switchType` in `packages/core/src/flags.ts`, tests in `test/event-multi.test.ts`.

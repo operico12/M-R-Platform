@@ -252,6 +252,8 @@ export function HistoryCard({ a, f, flags }: { a: Asset; f: DownFlag; flags?: Do
   const shown = all ? picked : picked.slice(0, 40);
   const pickedBefore = only === 'all' ? before : before.filter((h) => group(h.kind) === only);
   const shownBefore = allBefore ? pickedBefore : pickedBefore.slice(0, 25);
+  const pickedAll = only === 'all' ? allItems : allItems.filter((h) => group(h.kind) === only);
+  const shownAll = allBefore ? pickedAll : pickedAll.slice(0, 150);
   const wait = (c?: string) => app.waitKinds.find((k) => k.code === c)?.label ?? c ?? '';
   const sb = (c?: string) => app.standbyReasons.find((k) => k.code === c)?.label ?? c ?? '';
   const who = (id?: string) => (!id ? '' : id === app.actor.userId ? 'You' : app.userName(id));
@@ -298,12 +300,12 @@ export function HistoryCard({ a, f, flags }: { a: Asset; f: DownFlag; flags?: Do
       })}
     </ol>
   );
-  const [tab, setTab] = useState<'event' | 'history' | 'earlier'>('event');
+  const [tab, setTab] = useState<'event' | 'history'>('event');
   // Chat-style notes (Ope, 3 Dec 2026): oldest first, author and time under each bubble, composer at the bottom.
   const canVoid = (h: HistoryItem) => !h.voided && ((noteBy(h.refId) === app.actor.userId && may) || hasRole(app.actor, 'superintendent'));
   const bubbles = (list: HistoryItem[], empty: string) => {
     const ns = list.filter((h) => h.kind === 'note').sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
-    if (!ns.length) return <p className="small muted">{empty}</p>;
+    if (!ns.length) return <div className="us-bubbles-empty"><p className="small muted">{empty}</p></div>;
     return (
       <div className="us-bubbles">
         {ns.map((h) => (
@@ -324,7 +326,7 @@ export function HistoryCard({ a, f, flags }: { a: Asset; f: DownFlag; flags?: Do
     <section className="card">
       <h3>Notes</h3>
       <div className="us-tabs" role="tablist">
-        {([['event', 'Event notes'], ['history', 'History'], ['earlier', 'Earlier notes']] as const).map(([k, l]) => (
+        {([['event', 'Event notes'], ['history', 'History']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : undefined} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -347,15 +349,11 @@ export function HistoryCard({ a, f, flags }: { a: Asset; f: DownFlag; flags?: Do
               <button key={k} type="button" className="chip" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>
             ))}
           </div>
-          {picked.length === 0 ? <p className="small muted">Nothing recorded on this event yet.</p> : rows(shown)}
-          {picked.length > 40 && <button className="linklike small" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${picked.length}`}</button>}
-          <h4 style={{ marginTop: 16 }}>Before this event</h4>
-          <p className="small muted" style={{ marginTop: 0 }}>What happened to {a.unitNumber} earlier, newest first (up to {before.length >= 250 ? '250' : 'all'} items).</p>
-          {pickedBefore.length === 0 ? <p className="small muted">Nothing earlier on record.</p> : rows(shownBefore)}
-          {pickedBefore.length > 25 && <button className="linklike small" onClick={() => setAllBefore(!allBefore)}>{allBefore ? 'Show less' : `Show all ${pickedBefore.length}`}</button>}
+          <p className="small muted" style={{ marginTop: 0 }}>Everything on {a.unitNumber}, newest first: this event and the ones before it, including their notes (the latest 150, or all).</p>
+          {pickedAll.length === 0 ? <p className="small muted">Nothing recorded yet.</p> : rows(shownAll)}
+          {pickedAll.length > 150 && <button className="linklike small" onClick={() => setAllBefore(!allBefore)}>{allBefore ? 'Show less' : `Show all ${pickedAll.length}`}</button>}
         </>
       )}
-      {tab === 'earlier' && bubbles(before, `No earlier notes on ${a.unitNumber}.`)}
       {tab !== 'event' && <Errors e={err} />}
     </section>
   );

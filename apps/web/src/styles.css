@@ -624,7 +624,8 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .us-tabs button { flex: 1; padding: 8px 10px; background: transparent; border: 0; border-right: 1px solid var(--border, #3a4150); color: inherit; cursor: pointer; font: inherit; }
 .us-tabs button:last-child { border-right: 0; }
 .us-tabs button.on { background: var(--accent, #3b5b92); color: #fff; font-weight: 600; }
-.us-bubbles { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; margin-bottom: 12px; }
+.us-bubbles { display: flex; flex-direction: column; gap: 10px; height: 340px; overflow-y: auto; margin-bottom: 12px; }
+.us-bubbles-empty { height: 340px; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; }
 .us-bubble { background: rgba(127, 135, 150, 0.22); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; }
 .us-bubble-meta { margin-top: 3px; }
 .us-composer { border-top: 1px solid var(--border, #3a4150); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
