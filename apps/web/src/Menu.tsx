@@ -51,11 +51,13 @@ export interface MenuProps {
   top: ReactNode;
   /** Who is signed in, sign out, and the demo role picker: shown under the account button. */
   account: ReactNode;
+  /** Pages with nothing to show yet (an empty plant) are left out of the lists; search still finds them. */
+  hidden?: string[];
   theme: 'light' | 'dark';
   onTheme: (t: 'light' | 'dark') => void;
 }
 
-export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, onTheme }: MenuProps) {
+export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, onTheme, hidden = [] }: MenuProps) {
   const current = pageForRoute(hash);
   const [pins, setPins] = useStored(`mr.pins.${storeKey}`, cleanPins);
   const [recent, setRecent] = useStored(`mr.recent.${storeKey}`, readRecent);
@@ -113,7 +115,7 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
   }, []);
 
   const groupCount = (g: View) => {
-    const list = g === 'pinned' ? pins.map(menuPage).filter(Boolean) as MenuPage[] : MENU_PAGES.filter((p) => p.group === g);
+    const list = g === 'pinned' ? pins.map(menuPage).filter(Boolean) as MenuPage[] : MENU_PAGES.filter((p) => p.group === g && !hidden.includes(p.href));
     return list.reduce((n, p) => n + (counts[p.href] ?? 0), 0);
   };
 
@@ -213,7 +215,7 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
         ) : (
           <>
             <h2 className="menu-head">{MENU_GROUPS.find((g) => g.id === view)?.label}</h2>
-            <ul className="menu-list">{MENU_PAGES.filter((p) => p.group === view).map((p) => row(p))}</ul>
+            <ul className="menu-list">{MENU_PAGES.filter((p) => p.group === view && !hidden.includes(p.href)).map((p) => row(p))}</ul>
           </>
         )}
         {msg && <p className="menu-msg" role="status">{msg}</p>}

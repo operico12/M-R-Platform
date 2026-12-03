@@ -118,6 +118,8 @@ function Shell() {
         hash={hash}
         storeKey={`${app.mode === 'demo' ? 'demo' : app.actor.userId}.${app.ds.site.id}`}
         counts={{ '#/alerts': openCount, '#/inspections': app.outbox.length }}
+        // An empty plant is hidden for everyone but the admin who sets it up (docs/menu.md).
+        hidden={app.plant.nodes.length === 0 && app.actor.role !== 'admin' && !app.actor.fullAccess ? ['#/plant'] : []}
         countLabel={(href, n) => (href === '#/inspections' ? `${n} waiting to send` : `${n} open`)}
         top={(
           <>

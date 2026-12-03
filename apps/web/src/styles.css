@@ -659,3 +659,9 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .tvtypes button[aria-pressed="true"] { background: #3d6fb4; border-color: #3d6fb4; font-weight: 700; }
 .tvt-more { font-size: 11px; opacity: .85; margin-top: 2px; line-height: 1.25; }
 .tvt:has(.tvt-more) { min-height: 62px; }
+
+/* Board density (UI review, 3 Dec 2026): operational rows say little, so they are one tight line and more units fit on screen. */
+@media (min-width: 761px) {
+  .btable .br-operational td { padding-top: 5px; padding-bottom: 5px; }
+  .btable .br-operational .bt-unit strong, .btable .br-operational .bt-unit .muted { display: inline; margin-right: 8px; }
+}
