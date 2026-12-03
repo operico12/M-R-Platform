@@ -1,6 +1,6 @@
 // Unit list and unit page (plan 4.2, Figure 3).
 
-import { buildEvents, can, canPropose, computeKpis, returnToService, flagDownHours, openWorkOrders, stageHours, timeToFirstWrench, workOrdersForFlag, type Asset } from '@mr/core';
+import { PAGE_SIZES, buildEvents, can, canPropose, computeKpis, eventHours, flagDownHours, pageOf, returnToService, openWorkOrders, stageHours, timeToFirstWrench, workOrdersForFlag, type Asset, type DowntimeEvent, type DownFlag } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagSheet } from '../components/FlagSheet';
 import { STATUS_WORD, fmtHours, fmtNum, fmtPct, hoursSince, siteTime, unitStatus } from '../format';
@@ -56,6 +56,8 @@ export function UnitPage({ id }: { id: string }) {
   const tz = app.ds.site.timeZone;
   const a = app.ds.assets.find((x) => x.id === id);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [perPage, setPerPage] = useState<number>(10);
+  const [page, setPage] = useState(1);
   const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' } | null>(null);
   // Stops marked in the Down flags table, to raise one RCA over them.
   const [marked, setMarked] = useState<string[]>([]);
@@ -91,9 +93,9 @@ export function UnitPage({ id }: { id: string }) {
         <span className="muted">{a.model} · {a.fleet} · serial {a.serial} · {a.externalAssetId}</span>
         <span className={`status ${s.status === 'parked' ? 'stale' : s.status}`}>{STATUS_WORD[s.status]}</span>
         {since && <span className="small muted">{s.flag ? '↓ down' : '↑ up'} {fmtHours(hoursSince(since, app.now))}</span>}
-        {/* Ope, 3 Dec 2026: every action lives here, not on the board. Up: Flag down, Add flag. Down: Release, Add flag, More. Parked: Return to service too. */}
+        {/* Ope, 3 Dec 2026: every action lives here, not on the board. Up: Mark down, Add flag. Down: Release, Add flag, More. Parked: Return to service too. */}
         {!s.flag && (can(app.actor, 'set_clear_flag', a.fleet) || canPropose(app.actor, 'set_clear_flag', a.fleet)) && (
-          <button className="btn primary" onClick={() => setSheet({ asset: a, initial: 'down' })}>{can(app.actor, 'set_clear_flag', a.fleet) ? 'Flag down' : 'Propose down'}</button>
+          <button className="btn primary" onClick={() => setSheet({ asset: a, initial: 'down' })}>{can(app.actor, 'set_clear_flag', a.fleet) ? 'Mark down' : 'Propose down'}</button>
         )}
         {s.flag?.state === 'open' && can(app.actor, 'set_clear_flag', a.fleet) && (
           <button className="btn primary" onClick={() => setSheet({ asset: a, initial: 'release' })}>Release</button>
@@ -156,38 +158,65 @@ export function UnitPage({ id }: { id: string }) {
       <section>
         <h3>Events</h3>
         <p className="small muted" style={{ margin: '0 0 8px' }}>Click an event to see its notes, repair details and history. An RCA is raised from the event.</p>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Type</th><th>Reason / system</th><th>Start</th><th>End</th><th className="num">Down</th><th className="num">In repair</th><th className="num">Waiting</th><th className="num">To 1st wrench</th><th>Work order</th><th>State</th></tr></thead>
-            <tbody>
-              {flags.slice(0, 60).map((f) => {
-                const all = { from: f.start, to: f.end ?? app.now };
-                const sh = stageHours(f, all, app.now);
-                const rep = sh.in_repair;
-                const tot = flagDownHours(f, all, app.now);
-                const ev = events.find((e) => e.flags[0]!.id === f.id);
-                const ttfw = ev ? timeToFirstWrench(ev) : null;
-                return (
-                  <tr key={f.id} className="row-link" tabIndex={0} aria-label={`Open the ${f.reasonCode} stop of ${siteTime(f.start, tz, true)}`}
-                    style={{ cursor: 'pointer', ...(f.state === 'voided' ? { opacity: 0.5, textDecoration: 'line-through' } : {}) }}
-                    onClick={() => { window.location.hash = `#/event/${f.id}`; }}
-                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); window.location.hash = `#/event/${f.id}`; } }}>
-                    <td><span className={`status ${f.type === 'scheduled' ? 'sched' : 'down'}`}>{f.type === 'scheduled' ? '▲' : '■'}</span> {f.linkKind === 'type_switch' ? '↳ ' : ''}{f.type}</td>
-                    <td>{f.release?.system ?? f.reasonCode}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
-                    <td>{siteTime(f.start, tz, true)}</td>
-                    <td>{f.end ? siteTime(f.end, tz, true) : 'open'}</td>
-                    <td className="num">{fmtHours(tot)}</td>
-                    <td className="num">{fmtHours(rep)}</td>
-                    <td className="num">{fmtHours(tot - rep)}</td>
-                    <td className="num">{ttfw === null ? '—' : fmtHours(ttfw)}</td>
-                    <td>{f.workOrders.map((n) => `${n}${woStatus(n) ? ` (${woStatus(n)})` : ''}`).join(', ')}</td>
-                    <td>{f.state}{ev && !ev.isFailure && f.type === 'unscheduled' && !f.linkKind ? ' · minor stop' : ''}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        {(() => {
+          // One row per event (linked flags are one event, Ope 3 Dec 2026); a type switch makes it Multi with the time of both types.
+          type Row = { key: string; start: string; ev?: DowntimeEvent; f?: DownFlag };
+          const rows: Row[] = [
+            ...events.map((e) => ({ key: e.flags[0]!.id, start: e.start, ev: e })),
+            ...flags.filter((f) => f.state === 'voided' || f.state === 'proposed').map((f) => ({ key: f.id, start: f.start, f })),
+          ].sort((x, y) => Date.parse(y.start) - Date.parse(x.start));
+          const pg = pageOf(rows, page, perPage);
+          const open = (id: string) => { window.location.hash = `#/event/${id}`; };
+          return (
+            <>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Type</th><th>Reason / system</th><th>Start</th><th>End</th><th className="num">Down</th><th className="num">In repair</th><th className="num">Waiting</th><th className="num">To 1st wrench</th><th>Work order</th><th>State</th></tr></thead>
+                  <tbody>
+                    {pg.rows.map((r) => {
+                      const fl = r.ev ? r.ev.flags : [r.f!];
+                      const first = fl[0]!;
+                      const last = fl[fl.length - 1]!;
+                      const h = r.ev ? eventHours(r.ev, app.now) : null;
+                      const tot = h ? h.total : (r.f!.end ? (Date.parse(r.f!.end) - Date.parse(r.f!.start)) / 3_600_000 : 0);
+                      const rep = fl.reduce((t, f) => t + stageHours(f, { from: f.start, to: f.end ?? app.now }, app.now).in_repair, 0);
+                      const ttfw = r.ev ? timeToFirstWrench(r.ev) : null;
+                      const wos = [...new Set(fl.flatMap((f) => f.workOrders))];
+                      const voided = !r.ev;
+                      const multi = !!h?.multi;
+                      return (
+                        <tr key={r.key} className="row-link" tabIndex={0} aria-label={`Open the ${first.reasonCode} event of ${siteTime(first.start, tz, true)}`}
+                          style={{ cursor: 'pointer', ...(voided && r.f!.state === 'voided' ? { opacity: 0.5, textDecoration: 'line-through' } : {}) }}
+                          onClick={() => open(first.id)}
+                          onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(first.id); } }}>
+                          <td>{multi
+                            ? <span className="status stale" title="Both scheduled and unscheduled time">◆ Multi</span>
+                            : <><span className={`status ${first.type === 'scheduled' ? 'sched' : 'down'}`}>{first.type === 'scheduled' ? '▲' : '■'}</span> {first.type}</>}</td>
+                          <td>{first.release?.system ?? last.release?.system ?? first.reasonCode}{last.release?.component ? ` · ${last.release.component}` : ''}{last.release?.failureModes?.length ? ` · ${last.release.failureModes.join(', ')}` : ''}</td>
+                          <td>{siteTime(first.start, tz, true)}</td>
+                          <td>{r.ev ? (r.ev.end ? siteTime(r.ev.end, tz, true) : 'open') : (first.end ? siteTime(first.end, tz, true) : 'open')}</td>
+                          <td className="num">{fmtHours(tot)}{multi && h && <span className="small muted" style={{ display: 'block' }}>▲ {fmtHours(h.scheduled)} · ■ {fmtHours(h.unscheduled)}</span>}</td>
+                          <td className="num">{fmtHours(rep)}</td>
+                          <td className="num">{fmtHours(tot - rep)}</td>
+                          <td className="num">{ttfw === null ? '—' : fmtHours(ttfw)}</td>
+                          <td>{wos.map((n) => `${n}${woStatus(n) ? ` (${woStatus(n)})` : ''}`).join(', ')}</td>
+                          <td>{last.state}{r.ev && !r.ev.isFailure && first.type === 'unscheduled' && !first.linkKind && !multi ? ' · minor stop' : ''}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="row small" style={{ marginTop: 8, gap: 12, alignItems: 'center' }}>
+                <span className="muted">{pg.total} events</span>
+                <label>Show <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} aria-label="Events per page">{PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+                <button className="btn" disabled={pg.page <= 1} onClick={() => setPage(pg.page - 1)}>Previous</button>
+                <span>Page {pg.page} of {pg.pages}</span>
+                <button className="btn" disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)}>Next</button>
+              </div>
+            </>
+          );
+        })()}
       </section>
 
       <section className="card">

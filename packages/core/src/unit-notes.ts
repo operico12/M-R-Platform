@@ -104,24 +104,31 @@ export function voidNote(ctx: UnitContext, notes: UnitNote[], id: string, reason
 
 const mayAssign = (ctx: UnitContext) => can(ctx.actor, 'assign_technicians', ctx.area ?? ctx.asset.fleet);
 
-export function assignTechnician(ctx: UnitContext, list: Assignment[], userId: string): Res<Assignment> {
+/** `at` is when the person started on it (Ope, 3 Dec 2026: the time can be changed, not only "now"). Inside the stop, not in the future. */
+export function assignTechnician(ctx: UnitContext, list: Assignment[], userId: string, at: Iso = ctx.now): Res<Assignment> {
   if (!mayAssign(ctx)) return fail('Your role cannot assign technicians to this unit.');
   const f = openFlag(ctx);
   if (!f) return fail(`${ctx.asset.unitNumber} is not down. Technicians are assigned to a down unit.`);
   if (!userId) return fail('Choose who to assign.');
   if (list.some((x) => x.state === 'open' && x.userId === userId)) return fail('That person is already assigned.');
+  if (Number.isNaN(ms(at))) return fail('The start time is not a time.');
+  if (ms(at) > ms(ctx.now) + 60_000) return fail('The start cannot be in the future.');
+  if (ms(at) < ms(f.start)) return fail('The start cannot be before the stop began.');
   const a: Assignment = {
     id: ctx.newId(), tenantId: ctx.asset.tenantId, siteId: ctx.asset.siteId, unitId: ctx.asset.id, downFlagId: f.id,
-    userId, start: ctx.now, end: null, state: 'open', setBy: ctx.actor.userId, enteredAt: ctx.now,
+    userId, start: at, end: null, state: 'open', setBy: ctx.actor.userId, enteredAt: ctx.now,
   };
   return { ok: true, records: [...list, a], audit: [entry(ctx, 'assign_technician', 'assignment', a.id, null, a)] };
 }
 
-export function unassignTechnician(ctx: UnitContext, list: Assignment[], id: string): Res<Assignment> {
+export function unassignTechnician(ctx: UnitContext, list: Assignment[], id: string, at: Iso = ctx.now): Res<Assignment> {
   if (!mayAssign(ctx)) return fail('Your role cannot change who is assigned.');
   const before = list.find((x) => x.id === id);
   if (!before || before.state !== 'open') return fail('That person is no longer assigned.');
-  const after: Assignment = { ...before, end: ctx.now, state: 'ended', endedBy: ctx.actor.userId };
+  if (Number.isNaN(ms(at))) return fail('The end time is not a time.');
+  if (ms(at) > ms(ctx.now) + 60_000) return fail('The end cannot be in the future.');
+  if (ms(at) < ms(before.start)) return fail('The end cannot be before the start.');
+  const after: Assignment = { ...before, end: at, state: 'ended', endedBy: ctx.actor.userId };
   return { ok: true, records: list.map((x) => (x.id === id ? after : x)), audit: [entry(ctx, 'unassign_technician', 'assignment', id, before, after)] };
 }
 
@@ -152,6 +159,22 @@ export function settleAssignments(list: Assignment[], unitFlags: DownFlag[], ctx
 
 /** Hours a person has been on the unit: from assigned to taken off (or now). */
 export const assignmentHours = (a: Assignment, now: Iso) => (a.state === 'voided' ? 0 : Math.max(0, (ms(a.end ?? now) - ms(a.start)) / 3.6e6));
+
+export interface TechnicianTotal { userId: string; hours: number; sessions: number; onNow: boolean }
+
+/** Hours each person spent on an event, over all their stints (a person can be put on and taken off several times), most hours first. */
+export function technicianTotals(list: Assignment[], now: Iso): TechnicianTotal[] {
+  const by = new Map<string, TechnicianTotal>();
+  for (const a of list) {
+    if (a.state === 'voided') continue;
+    const t = by.get(a.userId) ?? { userId: a.userId, hours: 0, sessions: 0, onNow: false };
+    t.hours += assignmentHours(a, now);
+    t.sessions += 1;
+    if (a.state === 'open') t.onNow = true;
+    by.set(a.userId, t);
+  }
+  return [...by.values()].sort((x, y) => y.hours - x.hours);
+}
 
 /**
  * People who can be assigned (docs/unit-screen.md): access role technician or supervisor, or a job title

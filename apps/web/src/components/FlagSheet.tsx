@@ -401,7 +401,7 @@ function FlagDownForm({ asset, onDone }: { asset: Asset; onDone: () => void }) {
         {earlier && <span className="small muted">Back-dated entries keep the real entry time and your name in the audit trail.</span>}
       </div>
       <Result r={r} />
-      <button className="btn primary big" disabled={!reason} onClick={submit}>{propose ? 'Propose down' : 'Flag down'}</button>
+      <button className="btn primary big" disabled={!reason} onClick={submit}>{propose ? 'Propose down' : 'Mark down'}</button>
     </div>
   );
 }

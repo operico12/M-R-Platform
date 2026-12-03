@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { changeStage, clearInvestigation, flagDown, markInvestigation, release, setRepairDetails, voidFlag } from '../src/flags.js';
-import { addNote, assignTechnician, assignable, assignmentHours, settleAssignments, unassignTechnician, voidNote, type Assignment, type UnitContext, type UnitNote } from '../src/unit-notes.js';
+import { addNote, assignTechnician, assignable, assignmentHours, settleAssignments, technicianTotals, unassignTechnician, voidNote, type Assignment, type UnitContext, type UnitNote } from '../src/unit-notes.js';
 import { historyBefore, historyOfStop, unitHistory } from '../src/unit-history.js';
 import { rcaFlagIds, type ImprovementAction, type Rca } from '../src/improve.js';
 import { pageForRoute } from '../src/menu.js';
@@ -108,6 +108,27 @@ describe('assigned technicians', () => {
     const off = unassignTechnician(uctx(s, L('2026-10-26 11:00')), a.records, a.records[0]!.id);
     if (!off.ok) throw new Error();
     expect(assignmentHours(off.records[0]!, L('2026-10-26 12:00'))).toBe(2);
+  });
+
+  it('the start and end times can be chosen: inside the stop, not in the future; hours per person add up over several stints', () => {
+    const s = down();
+    const now = L('2026-10-26 12:00');
+    // The stop began 08:00 (see down()). Put Tia on from 09:00, off at 10:00, on again from 11:00 to now; Sam from 08:30.
+    expect(assignTechnician(uctx(s, now), [], 'tech-a', L('2026-10-26 07:00')).ok).toBe(false);
+    expect(assignTechnician(uctx(s, now), [], 'tech-a', L('2026-10-26 13:00')).ok).toBe(false);
+    const a1 = assignTechnician(uctx(s, now), [], 'tech-a', L('2026-10-26 09:00'));
+    if (!a1.ok) throw new Error(a1.errors.join());
+    const id1 = a1.records[0]!.id;
+    expect(unassignTechnician(uctx(s, now), a1.records, id1, L('2026-10-26 08:00')).ok).toBe(false);
+    expect(unassignTechnician(uctx(s, now), a1.records, id1, L('2026-10-26 13:00')).ok).toBe(false);
+    const off = unassignTechnician(uctx(s, now), a1.records, id1, L('2026-10-26 10:00'));
+    if (!off.ok) throw new Error(off.errors.join());
+    const a2 = assignTechnician(uctx(s, now), off.records, 'tech-a', L('2026-10-26 11:00'));
+    if (!a2.ok) throw new Error(a2.errors.join());
+    const a3 = assignTechnician(uctx(s, now), a2.records, 'tech-b', L('2026-10-26 08:30'));
+    if (!a3.ok) throw new Error(a3.errors.join());
+    const t = technicianTotals(a3.records, now);
+    expect(t.map((x) => [x.userId, x.hours, x.sessions, x.onNow])).toEqual([['tech-b', 3.5, 1, true], ['tech-a', 2, 2, true]]);
   });
 
   it('end at the release, and are voided with the flag', () => {
