@@ -48,4 +48,19 @@ describe('End a stage (docs/unit-screen.md)', () => {
     const r = release(s.ctx(at('10:00')), s.get(id), { details: { system: 'Hydraulics', failureModes: [], repairSummary: 'x', findings: 'y' } as never });
     expect(r.ok).toBe(false);
   });
+  it('a running stage loaded from the database has no end field at all, and still counts as running (live bug, 3 Dec 2026)', () => {
+    const { s, id } = openStop();
+    const loaded = { ...s.get(id), stages: s.get(id).stages.map((x) => { const { end: _e, ...rest } = x; return rest as typeof x; }) };
+    expect(currentStage(loaded)?.stage).toBe(s.get(id).stages[0]!.stage);
+    expect(boardPlace(loaded, undefined, false).sub).toBe(s.get(id).stages[0]!.stage);
+    const r = changeStage(s.ctx(at('09:00')), loaded, { stage: 'in_repair' });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      const stages = r.flags[0]!.stages;
+      expect(stages).toHaveLength(2);
+      expect(stages[0]!.end).toBe(at('09:00'));
+      expect(stages.filter((x) => x.end == null)).toHaveLength(1);
+    }
+    expect(endStage(s.ctx(at('09:00')), loaded).ok).toBe(true);
+  });
 });

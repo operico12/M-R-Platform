@@ -194,7 +194,7 @@ export async function loadSnapshot(siteId: string, since: string): Promise<SiteS
   return {
     site: d.site,
     assets: d.assets, lifecycle: d.lifecycle,
-    flags: d.flags.map((f) => ({ ...f, stages: f.stages ?? [], locations: f.locations ?? [], etas: f.etas ?? [], workOrders: f.workOrders ?? [], source: f.source ?? 'app', setBy: f.setBy ?? '', enteredAt: f.enteredAt ?? f.start })),
+    flags: d.flags.map((f) => ({ ...f, stages: (f.stages ?? []).map((x) => ({ ...x, end: x.end ?? null })), locations: (f.locations ?? []).map((x) => ({ ...x, end: x.end ?? null })), etas: f.etas ?? [], workOrders: f.workOrders ?? [], source: f.source ?? 'app', setBy: f.setBy ?? '', enteredAt: f.enteredAt ?? f.start })),
     smu: d.smu.map((r) => ({ ...r, hours: Number(r.hours) })),
     rules: { ...DEFAULT_FLAG_RULES, ...(d.rules ?? {}) },
   };
@@ -260,7 +260,7 @@ export async function loadSite(siteId: string): Promise<Loaded> {
   const rcm = iso(optional(rcmr, { modes: [], versions: [] }, 'RCM')) as { modes: RcmMode[]; versions: JobPlanVersion[] };
   const pl = iso(optional(plnt, { nodes: [], delays: [], signals: [] }, 'Fixed plant')) as Omit<PlantData, 'equipment' | 'flags'>;
   const calendar: ShiftCalendar = { timeZone: d.site.timeZone, shifts: d.calendar?.shifts ?? [{ name: 'day', startLocal: '06:00' }, { name: 'night', startLocal: '18:00' }], rotation: d.calendar?.rotation ?? undefined };
-  const allFlags = d.flags.map((f) => ({ ...f, stages: f.stages ?? [], locations: f.locations ?? [], etas: f.etas ?? [], workOrders: f.workOrders ?? [], source: f.source ?? 'app', setBy: f.setBy ?? '', enteredAt: f.enteredAt ?? f.start }));
+  const allFlags = d.flags.map((f) => ({ ...f, stages: (f.stages ?? []).map((x) => ({ ...x, end: x.end ?? null })), locations: (f.locations ?? []).map((x) => ({ ...x, end: x.end ?? null })), etas: f.etas ?? [], workOrders: f.workOrders ?? [], source: f.source ?? 'app', setBy: f.setBy ?? '', enteredAt: f.enteredAt ?? f.start }));
   // Plant equipment and its flags live apart from the mobile fleet, so mobile screens never see them.
   const plantIds = new Set(d.assets.filter((a) => a.assetClass === 'fixed_plant').map((a) => a.id));
   const flags = allFlags.filter((f) => !plantIds.has(f.unitId));
@@ -359,7 +359,10 @@ export async function saveStandby(siteId: string, rows: StandbyFlag[], audit: Au
 export async function saveLifecycle(siteId: string, assetId: string, status: 'active' | 'parked', at: string, audit: AuditEntry[]): Promise<void> {
   const r = await remote!.rpc('app_set_lifecycle', { p_site: siteId, p_asset: assetId, p_status: status, p_at: at });
   // PGRST202: the function is not in the database yet. Say which migration to run instead of a bare error.
-  if (r.error && (r.error as { code?: string }).code === 'PGRST202') throw new Error('The database is missing the park and return update. Run supabase/migrations/20261202000001_lifecycle.sql');
+  if (r.error && (r.error as { code?: string }).code === 'PGRST202') {
+    console.error('app_set_lifecycle is missing from the database. Apply supabase/migrations/20261202000001_lifecycle.sql');
+    throw new Error("Park and return are not available yet. Ask your administrator to apply the latest database update");
+  }
   must(r);
   if (audit.length) must(await remote!.rpc('app_log', { p_site: siteId, p_entries: audit }));
 }

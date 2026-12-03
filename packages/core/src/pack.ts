@@ -120,7 +120,7 @@ export function weeklyPack(input: PackInput): WeeklyPack {
       since: f.start,
       hours: (nowMs - ms(f.start)) / 3_600_000,
       reason: f.release?.system ?? f.system ?? f.reasonCode,
-      stage: f.stages.at(-1)?.end === null ? f.stages.at(-1)?.stage : undefined,
+      stage: f.stages.at(-1)?.end == null ? f.stages.at(-1)?.stage : undefined,
       downline: queue.has(f.id),
     }))
     .sort((a, b) => b.hours - a.hours);

@@ -233,7 +233,10 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
             {f?.state === 'open' && can(app.actor, 'set_clear_flag', r.a.fleet) && (
               <button type="button" className="btn bt-act primary" aria-label={`Release ${r.unitNumber}`} onClick={() => pick(r.a, 'release')}>Release</button>
             )}
-            {(f ? can(app.actor, 'set_waits', r.a.fleet) || can(app.actor, 'update_stage', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet) || can(app.actor, 'set_lifecycle', r.a.fleet)) && (
+            {!f && r.parked && !tv && can(app.actor, 'set_lifecycle', r.a.fleet) && (
+              <button type="button" className="btn bt-act primary" title="Return to service" aria-label={`Return ${r.unitNumber} to service`} onClick={() => report(app.runLifecycle(r.a, (c) => returnToService(c, {})))}>Return</button>
+            )}
+            {!(r.parked && !f) && (f ? can(app.actor, 'set_waits', r.a.fleet) || can(app.actor, 'update_stage', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet) || can(app.actor, 'set_lifecycle', r.a.fleet)) && (
               <button type="button" className="btn bt-act" aria-label={`Add flag on ${r.unitNumber}`} onClick={() => pick(r.a, f ? 'stage' : 'flag')}>Add flag</button>
             )}
             <button type="button" className="btn bt-act" aria-label={`More for ${r.unitNumber}`} onClick={() => pick(r.a, 'more')}>More</button>

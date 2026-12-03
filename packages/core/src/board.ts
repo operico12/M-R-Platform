@@ -58,7 +58,7 @@ export function boardPlace(openFlag: Pick<DownFlag, 'type' | 'stages'> | undefin
   return { group: 'operational', sub: standby ? 'standby' : 'in_use', parked };
 }
 
-const runningStage = (stages: DownFlag['stages']) => { const l = stages.at(-1); return l && l.end === null ? l : undefined; };
+const runningStage = (stages: DownFlag['stages']) => { const l = stages.at(-1); return l && l.end == null ? l : undefined; };
 
 /** Start of the flag's current stage interval: "in this stage for" is now minus this. */
 export function stageSince(flag: Pick<DownFlag, 'start' | 'stages'>): Iso {
