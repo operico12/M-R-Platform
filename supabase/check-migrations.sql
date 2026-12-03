@@ -2,7 +2,7 @@
 -- applied = false means that file's marker object is missing, so run that file (and any after it that show false).
 -- Markers are one table, column or function each file creates; a file with no marker shows 'check by hand'.
 
-select 1, '20261026000001_core_schema.sql', to_regclass('public.tenants') is not null, 'table tenants'
+select 1 as n, '20261026000001_core_schema.sql' as migration, to_regclass('public.tenants') is not null as applied, 'table tenants' as marker
 union all
 select 2, '20261028000001_app_api.sql', to_regclass('public.site_invites') is not null, 'table site_invites'
 union all
