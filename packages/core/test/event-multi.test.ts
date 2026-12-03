@@ -89,3 +89,12 @@ describe('Correcting when a stage or place began', () => {
     expect(g.stages[i - 1]!.end).toBe(at('08:45'));
   });
 });
+
+describe('What a unit waits for is a stage', () => {
+  it('Waiting other takes the old waiting-for reasons, and refuses one that is not on the list', () => {
+    const s = new Store(truck('ht4'));
+    s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Breakdown', system: 'Hydraulics', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
+    expect(changeStage(s.ctx(at('09:00')), s.flags[0]!, { stage: 'waiting_other', reason: 'Approval or permit', at: at('09:00') }).ok).toBe(true);
+    expect(changeStage(s.ctx(at('09:00')), s.flags[0]!, { stage: 'waiting_other', reason: 'Lunch', at: at('09:00') }).ok).toBe(false);
+  });
+});

@@ -511,6 +511,7 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
   const tz = app.ds.site.timeZone;
   const [r, setR] = useState<CommandResult | null>(null);
   const [mode, setMode] = useState<'none' | 'stage' | 'flags' | 'move' | 'release' | 'switch' | 'void' | 'eta'>(startWith);
+  const [pickOther, setPickOther] = useState(false);
   const cur = currentStage(flag);
   const loc = currentLocation(flag);
   const eta = flag.etas.at(-1);
@@ -553,9 +554,10 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
                     aria-pressed={cur?.stage === s}
                     disabled={loc?.kind === 'towing'}
                     onClick={() => {
+                      if (s === 'waiting_other') { setPickOther(true); return; }
+                      setPickOther(false);
                       if (cur?.stage === s) return;
-                      const reason = s === 'waiting_other' ? window.prompt(`Reason (${app.rules.waitingOtherReasons.join(', ')})`) ?? '' : undefined;
-                      setR(app.run(asset, (ctx) => changeStage(ctx, flag, { stage: s, reason })));
+                      setR(app.run(asset, (ctx) => changeStage(ctx, flag, { stage: s })));
                     }}
                   >
                     <FlagIcon code={s} />{STAGE_LABELS[s]}
@@ -565,11 +567,21 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
             ) : (
               <Locked who="Technicians and supervisors in this area" />
             )}
+            {canStage && pickOther && (
+              <div className="field" style={{ marginTop: 8 }}>
+                <span className="small">Waiting for what?</span>
+                <div className="chips">
+                  {app.rules.waitingOtherReasons.map((r) => (
+                    <button key={r} type="button" className="chip" aria-pressed={cur?.stage === 'waiting_other' && cur.reason === r} onClick={() => { setPickOther(false); setR(app.run(asset, (ctx) => changeStage(ctx, flag, { stage: 'waiting_other', reason: r }))); }}>{r}</button>
+                  ))}
+                </div>
+              </div>
+            )}
             {canStage && (
               <p className="small" style={{ margin: '8px 0 0' }}>
                 {cur ? (
                   <>
-                    {STAGE_LABELS[cur.stage]} since {siteTime(cur.start, tz, true)}{' '}
+                    {STAGE_LABELS[cur.stage]}{cur.reason ? ` · ${cur.reason}` : ''} since {siteTime(cur.start, tz, true)}{' '}
                     <button type="button" className="btn" disabled={loc?.kind === 'towing'} aria-label={`End stage ${STAGE_LABELS[cur.stage]}`} onClick={() => setR(app.run(asset, (ctx) => endStage(ctx, flag)))}>End stage</button>
                   </>
                 ) : (
@@ -589,7 +601,6 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
         <>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <button className="btn" disabled={!canStage} onClick={() => setMode('stage')}>Stage</button>
-            {asset.assetClass !== 'fixed_plant' && <button className="btn" disabled={!can(app.actor, 'set_waits', asset.fleet)} onClick={() => setMode('flags')}>Flags</button>}
             {asset.assetClass !== 'fixed_plant' && <button className="btn" disabled={!canMove} onClick={() => setMode('move')}>Move</button>}
             <button className="btn" disabled={!canFlag} onClick={() => setMode('eta')}>ETA</button>
             <button className="btn" disabled={!can(app.actor, 'reclassify_flag', asset.fleet)} onClick={() => setMode('switch')}>Switch type</button>

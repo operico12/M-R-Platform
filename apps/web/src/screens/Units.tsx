@@ -102,8 +102,9 @@ export function UnitPage({ id }: { id: string }) {
         {s.flag?.state === 'open' && can(app.actor, 'set_clear_flag', a.fleet) && (
           <button className="btn primary" onClick={() => setSheet({ asset: a, initial: 'release' })}>Release</button>
         )}
-        {(s.flag ? can(app.actor, 'set_waits', a.fleet) : can(app.actor, 'set_standby', a.fleet) || can(app.actor, 'set_lifecycle', a.fleet)) && (
-          <button className="btn" onClick={() => setSheet({ asset: a, initial: s.flag ? 'flags' : 'flag' })}>Add flag</button>
+        {/* Waiting reasons are stages on a down unit (Ope, 3 Dec 2026); flags (standby, parked) are for operational units. */}
+        {!s.flag && (can(app.actor, 'set_standby', a.fleet) || can(app.actor, 'set_lifecycle', a.fleet)) && (
+          <button className="btn" onClick={() => setSheet({ asset: a, initial: 'flag' })}>Add flag</button>
         )}
         {s.flag?.state === 'open' && (() => {
           // Every action for a down unit sits here; no More menu (Ope, 3 Dec 2026).

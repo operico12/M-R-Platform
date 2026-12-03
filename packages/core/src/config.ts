@@ -90,7 +90,12 @@ export const DEFAULT_FLAG_RULES: FlagRulesConfig = {
   },
   shopReleaseEta: 'first',
   fieldDiagnosisIsRepair: true,
-  waitingOtherReasons: ['Engineering decision', 'OEM', 'Crane', 'Tooling', 'Weather', 'Access'],
+  waitingOtherReasons: [
+    'Engineering decision', 'OEM', 'Crane', 'Tooling', 'Weather', 'Access',
+    // Ope, 3 Dec 2026: the old "waiting for" tags are now reasons for this stage.
+    'Lowboy or transport', 'Operator', 'Management decision', 'Tools or equipment', 'Specialist or contractor',
+    'Engineering or information', 'Approval or permit', 'Access or safety clearance', 'Other',
+  ],
 
   stageMoves: 'S3_any',
   rejectedFixedPlantProposal: 'voided',
