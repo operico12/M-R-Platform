@@ -88,3 +88,11 @@ the time between downs, worked out from the stops, so nothing new is stored and 
 - **Switch type** asks for the repair details of the work being closed first (the same checklist as a release: system, component,
   failure mode, repair summary and work order for unscheduled; PM or work order, repair summary and findings for scheduled). They are
   kept on the closed stop. Rule: `switchType` in `packages/core/src/flags.ts`, tests in `test/event-multi.test.ts`.
+
+## Actions on the event page, centred dialogs, richer TV cards (Ope, 3 Dec 2026)
+
+- The event page header lists every action for an open stop, as the unit page does: Release, Stage, Move, ETA, Switch type, Void, Raise
+  action (and Raise RCA). Each opens only its own panel.
+- Action panels open as a centred dialog, not a side panel. The "← More" link is gone; a panel opened from a button has no back link.
+- TV wall cards: down units also show where the unit is, the latest ETA (or "No ETA"), the work order and when it went down; standby and
+  parked units show since when. The wall header has an equipment type switcher (All equipment is the default).
