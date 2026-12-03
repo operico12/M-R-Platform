@@ -1,6 +1,6 @@
 // Unit list and unit page (plan 4.2, Figure 3).
 
-import { PAGE_SIZES, buildEvents, can, canPropose, computeKpis, eventHours, flagDownHours, pageOf, returnToService, openWorkOrders, stageHours, timeToFirstWrench, workOrdersForFlag, type Asset, type DowntimeEvent, type DownFlag } from '@mr/core';
+import { DEFAULT_STANDBY_REASONS, PAGE_SIZES, buildEvents, operatingPeriods, can, canPropose, computeKpis, eventHours, flagDownHours, pageOf, returnToService, openWorkOrders, stageHours, timeToFirstWrench, workOrdersForFlag, type Asset, type DowntimeEvent, type DownFlag } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagSheet } from '../components/FlagSheet';
 import { STATUS_WORD, fmtHours, fmtNum, fmtPct, hoursSince, siteTime, unitStatus } from '../format';
@@ -58,6 +58,8 @@ export function UnitPage({ id }: { id: string }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [perPage, setPerPage] = useState<number>(10);
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<'down' | 'operational'>('down');
+  const [showParked, setShowParked] = useState(true);
   const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' } | null>(null);
   // Stops marked in the Down flags table, to raise one RCA over them.
   const [marked, setMarked] = useState<string[]>([]);
@@ -156,9 +158,53 @@ export function UnitPage({ id }: { id: string }) {
       </section>
 
       <section>
-        <h3>Events</h3>
-        <p className="small muted" style={{ margin: '0 0 8px' }}>Click an event to see its notes, repair details and history. An RCA is raised from the event.</p>
-        {(() => {
+        <div className="row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0 }}>Events</h3>
+          <div className="chips">
+            <button className="chip" aria-pressed={view === 'down'} onClick={() => { setView('down'); setPage(1); }}>Down</button>
+            <button className="chip" aria-pressed={view === 'operational'} onClick={() => { setView('operational'); setPage(1); }}>Operational</button>
+          </div>
+        </div>
+        {view === 'operational' ? (() => {
+          // Operating periods are the time between downs, worked out from the stops (nothing new is stored). Parked is its own period.
+          const periods = operatingPeriods({ unitId: a.id, flags, lifecycle: app.ds.lifecycle, standby: app.standby, notes: app.notes, since: new Date(Date.parse(app.now) - 90 * DAY).toISOString(), now: app.now })
+            .filter((x) => showParked || x.kind !== 'parked').sort((x, y) => Date.parse(y.start) - Date.parse(x.start));
+          const pg = pageOf(periods, page, perPage);
+          const reasonLabel = (c: string) => DEFAULT_STANDBY_REASONS.find((r) => r.code === c)?.label ?? c;
+          return (
+            <>
+              <p className="small muted" style={{ margin: '8px 0' }}>The last 90 days between downs. Break and standby time and notes made while the unit was up sit under the period they happened in. Parked time is its own period.</p>
+              <label className="row small" style={{ gap: 6, margin: '0 0 8px' }}><input type="checkbox" checked={showParked} onChange={(e) => setShowParked(e.target.checked)} /> Show parked periods</label>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Period</th><th>Start</th><th>End</th><th className="num">Hours</th><th className="num">In use</th><th className="num">Break / standby</th><th>By reason</th><th className="num">Notes</th></tr></thead>
+                  <tbody>
+                    {pg.rows.map((x) => (
+                      <tr key={x.id}>
+                        <td>{x.kind === 'parked' ? '▫ Parked' : '● Operational'}</td>
+                        <td>{siteTime(x.start, tz, true)}</td>
+                        <td>{x.end ? siteTime(x.end, tz, true) : 'running'}</td>
+                        <td className="num">{fmtHours(x.hours)}</td>
+                        <td className="num">{x.kind === 'parked' ? '—' : fmtHours(x.inUseHours)}</td>
+                        <td className="num">{x.kind === 'parked' ? '—' : fmtHours(x.standbyHours)}</td>
+                        <td className="small">{x.standbyByReason.map((r) => `${reasonLabel(r.reasonCode)} ${fmtHours(r.hours)}`).join(' · ') || '—'}</td>
+                        <td className="num">{x.notes.length}</td>
+                      </tr>
+                    ))}
+                    {pg.rows.length === 0 && <tr><td colSpan={8} className="muted">No operating periods in the last 90 days.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div className="row small" style={{ marginTop: 8, gap: 12, alignItems: 'center' }}>
+                <span className="muted">{pg.total} periods</span>
+                <button className="btn" disabled={pg.page <= 1} onClick={() => setPage(pg.page - 1)}>Previous</button>
+                <span>Page {pg.page} of {pg.pages}</span>
+                <button className="btn" disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)}>Next</button>
+              </div>
+            </>
+          );
+        })() : <p className="small muted" style={{ margin: '0 0 8px' }}>Click an event to see its notes, repair details and history. An RCA is raised from the event.</p>}
+        {view === 'down' && (() => {
           // One row per event (linked flags are one event, Ope 3 Dec 2026); a type switch makes it Multi with the time of both types.
           type Row = { key: string; start: string; ev?: DowntimeEvent; f?: DownFlag };
           const rows: Row[] = [
