@@ -96,3 +96,9 @@ the time between downs, worked out from the stops, so nothing new is stored and 
 - Action panels open as a centred dialog, not a side panel. The "← More" link is gone; a panel opened from a button has no back link.
 - TV wall cards: down units also show where the unit is, the latest ETA (or "No ETA"), the work order and when it went down; standby and
   parked units show since when. The wall header has an equipment type switcher (All equipment is the default).
+
+## Back goes where you came from (Ope, 3 Dec 2026)
+
+The event page's "← Back" returns to the page the person came from (history, the unit, an RCA). Before it always went to the unit.
+"Open HT125" still opens the unit. The history page keeps its filters, range, sorting and view while away on an event, so Back
+returns to the same list (kept for this tab only, in memory).

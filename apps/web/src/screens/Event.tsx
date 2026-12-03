@@ -42,7 +42,11 @@ export function EventPage({ id }: { id: string }) {
 
   return (
     <div className="stack">
-      <p className="small"><a href={`#/unit/${a.id}`}>← {a.unitNumber}</a></p>
+      {/* Back goes to where the person came from (history, the unit, an RCA), not always to the unit (Ope, 3 Dec 2026). */}
+      <p className="small row" style={{ gap: 12 }}>
+        <button type="button" className="linklike" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.hash = `#/unit/${a.id}`; }}>← Back</button>
+        <a href={`#/unit/${a.id}`}>Open {a.unitNumber}</a>
+      </p>
       <div className="page-head">
         <h2>{a.unitNumber} · {f.release?.system ?? f.system ?? f.reasonCode}</h2>
         <span className="muted">{multi ? <span className="status stale">◆ Multi</span> : f.type === 'scheduled' ? 'Scheduled' : 'Unscheduled'} · {f.reasonCode} · {f.state}</span>

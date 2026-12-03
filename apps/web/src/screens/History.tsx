@@ -142,21 +142,28 @@ const EV_COLUMNS: { key: EventSortKey; label: string; num?: boolean }[] = [
 ];
 const RANGES: { label: string; days: number }[] = [{ label: '7 days', days: 7 }, { label: '30 days', days: 30 }, { label: '90 days', days: 90 }, { label: '1 year', days: 365 }];
 
+/** The filters survive a trip to an event page and back (module memory, this tab only). */
+let keep: Record<string, unknown> = {};
+function useKept<T>(name: string, init: () => T): [T, (v: T | ((prev: T) => T)) => void] {
+  const [v, setV] = useState<T>(() => (name in keep ? (keep[name] as T) : init()));
+  return [v, (x) => { const next = typeof x === 'function' ? (x as (p: T) => T)(v) : x; keep[name] = next; setV(next); }];
+}
+
 /** One row per downtime event for every unit (Ope, 3 Dec 2026): filters by equipment type, model, type and state; click a row for the event. */
 function EventsHistory() {
   const app = useApp();
   const tz = app.ds.site.timeZone;
-  const [from, setFrom] = useState(() => toLocalInput(new Date(Date.parse(app.now) - 30 * DAY).toISOString(), tz));
-  const [to, setTo] = useState(() => toLocalInput(app.now, tz));
-  const [text, setText] = useState('');
-  const [voided, setVoided] = useState(false);
-  const [fleet, setFleet] = useState('');
-  const [model, setModel] = useState('');
-  const [kind, setKind] = useState<'' | HistoryEventKind>('');
-  const [state, setState] = useState<'' | 'open' | 'released'>('');
-  const [onlyFailures, setOnlyFailures] = useState(false);
-  const [sort, setSort] = useState<{ key: EventSortKey; dir: SortDir }>({ key: 'start', dir: 'desc' });
-  const [perPage, setPerPage] = useState<number>(25);
+  const [from, setFrom] = useKept('ev_from', () => toLocalInput(new Date(Date.parse(app.now) - 30 * DAY).toISOString(), tz));
+  const [to, setTo] = useKept('ev_to', () => toLocalInput(app.now, tz));
+  const [text, setText] = useKept('ev_text', () => '');
+  const [voided, setVoided] = useKept('ev_voided', () => false);
+  const [fleet, setFleet] = useKept('ev_fleet', () => '');
+  const [model, setModel] = useKept('ev_model', () => '');
+  const [kind, setKind] = useKept<'' | HistoryEventKind>('ev_kind', () => '');
+  const [state, setState] = useKept<'' | 'open' | 'released'>('ev_state', () => '');
+  const [onlyFailures, setOnlyFailures] = useKept('ev_onlyFailures', () => false);
+  const [sort, setSort] = useKept<{ key: EventSortKey; dir: SortDir }>('ev_sort', () => ({ key: 'start', dir: 'desc' }));
+  const [perPage, setPerPage] = useKept<number>('ev_perPage', () => 25);
   const [page, setPage] = useState(1);
   const fromIso = from ? fromLocalInput(from, tz) : null;
   const toIso = to ? fromLocalInput(to, tz) : null;
@@ -254,7 +261,7 @@ function EventsHistory() {
 
 /** History of all units: events (default) or every place a unit sat. */
 export function History() {
-  const [view, setView] = useState<'events' | 'places'>('events');
+  const [view, setView] = useKept<'events' | 'places'>('view', () => 'events');
   return (
     <div className="stack">
       <div className="page-head">
