@@ -236,7 +236,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const tableRows = [...inGroup('unsched'), ...inGroup('sched'), ...inGroup('operational')];
   const allSubs = groups.flatMap((g) => subsOf(g.group).map((x) => ({ ...x, group: g.group })));
 
-  if (tv) return <TvWall rows={rows} title={type || 'All equipment'} counts={counts.groups} now={app.now} tz={tz} hideParked={new URLSearchParams(query).get('parked') === '0'} />;
+  if (tv) return <TvWall rows={rows} type={type} types={types} setType={setType} allCount={allRows.length} title={type || 'All equipment'} counts={counts.groups} now={app.now} tz={tz} hideParked={new URLSearchParams(query).get('parked') === '0'} />;
 
   return (
     <div className="board">
@@ -391,7 +391,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
 // One screen, no scrolling: every unit is a coloured tile grouped by model, and the wall scales itself to fit the screen
 // so anybody passing the shop can see which unit is on and off. Reached from the board's TV button (#/tv); Esc or the corner link goes back.
 
-function TvWall({ rows, title, counts, now, tz, hideParked }: { rows: Row[]; title: string; counts: Record<BoardGroup, number>; now: string; tz: string; hideParked: boolean }) {
+function TvWall({ rows, type, types, setType, allCount, title, counts, now, tz, hideParked }: { rows: Row[]; type: string; types: Array<[string, number]>; setType: (t: string) => void; allCount: number; title: string; counts: Record<BoardGroup, number>; now: string; tz: string; hideParked: boolean }) {
   const app = useApp();
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -426,9 +426,21 @@ function TvWall({ rows, title, counts, now, tz, hideParked }: { rows: Row[]; tit
   const word = (r: Row) => (r.group === 'unsched' ? 'Unscheduled' : r.group === 'sched' ? 'Scheduled' : r.parked ? 'Parked' : r.standby ? 'Ops delay' : 'Operational');
   const cls = (r: Row) => (r.group === 'unsched' ? 'tvt-un' : r.group === 'sched' ? 'tvt-sc' : r.parked ? 'tvt-pk' : r.standby ? 'tvt-sb' : 'tvt-op');
   const sub = (r: Row) => {
-    if (r.flag) { const st = currentStage(r.flag); return `${r.flag.reasonCode}${st ? ` · ${STAGE_LABELS[st.stage]}` : ''}`; }
+    if (r.flag) { const st = currentStage(r.flag); return `${r.flag.reasonCode}${st ? ` · ${STAGE_LABELS[st.stage]}${st.reason ? ` (${st.reason})` : ''}` : ''}`; }
     if (r.standby) return app.standbyReasons.find((x) => x.code === r.standby!.reasonCode)?.label ?? r.standby.reasonCode;
     return r.parked ? 'Parked' : 'In use';
+  };
+  // A third line for what a passer-by wants to know: where it is, when it is due back, the work order.
+  const extra = (r: Row): string[] => {
+    const f = r.flag;
+    if (f) {
+      const eta = f.etas.at(-1);
+      const wo = f.workOrders[0];
+      return [locationLabel(f, app.ds), eta ? `ETA ${siteTime(eta.eta, tz, true)}` : 'No ETA', ...(wo ? [`WO ${wo}`] : []), `down since ${siteTime(r.since ?? f.start, tz, true)}`];
+    }
+    if (r.standby) return [`since ${siteTime(r.standby.start, tz, true)}`];
+    if (r.parked && r.parkedSince) return [`since ${siteTime(r.parkedSince, tz, true)}`];
+    return [];
   };
   const hrs = (r: Row) => { const t = r.flag ? r.since ?? r.flag.start : r.standby ? r.standby.start : r.since; return t ? `${hoursSince(t, now).toFixed(1)} hr` : ''; };
   const up = counts.operational; const down = counts.unsched + counts.sched;
@@ -436,6 +448,12 @@ function TvWall({ rows, title, counts, now, tz, hideParked }: { rows: Row[]; tit
     <div className="tvwall">
       <header className="tvhead">
         <h1>{title}</h1>
+        {types.length > 1 && (
+          <div className="tvtypes" role="group" aria-label="Equipment type">
+            <button type="button" aria-pressed={type === ''} onClick={() => setType('')}>All equipment {allCount}</button>
+            {types.map(([t, n]) => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>{t} {n}</button>)}
+          </div>
+        )}
         <span className="tvcount tvc-op">{up} operational</span>
         <span className="tvcount tvc-sc">{counts.sched} scheduled</span>
         <span className="tvcount tvc-un">{counts.unsched} unscheduled</span>
@@ -452,6 +470,7 @@ function TvWall({ rows, title, counts, now, tz, hideParked }: { rows: Row[]; tit
                   <div key={r.unitId} className={`tvt ${cls(r)}`}>
                     <div className="tvt-top"><strong>{r.unitNumber}</strong><span>{word(r)}</span></div>
                     <div className="tvt-bot"><span>{sub(r)}</span><span>{hrs(r)}</span></div>
+                    {extra(r).length > 0 && <div className="tvt-more">{extra(r).join(' · ')}</div>}
                   </div>
                 ))}
               </div>

@@ -15,7 +15,7 @@ const linkBtn = { display: 'inline-flex', alignItems: 'center', textDecoration: 
 export function EventPage({ id }: { id: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
-  const [sheet, setSheet] = useState<false | 'stage' | 'move'>(false);
+  const [sheet, setSheet] = useState<false | 'stage' | 'move' | 'release' | 'eta' | 'switch' | 'void'>(false);
   const opened = app.flags.find((x) => x.id === id);
   const a = opened && app.ds.assets.find((x) => x.id === opened.unitId);
   if (!opened || !a) return <p>Event not found. <a href="#/units">Units</a></p>;
@@ -49,8 +49,20 @@ export function EventPage({ id }: { id: string }) {
         {real && can(app.actor, 'run_rcas') && (rcas.length
           ? <a className="btn" style={linkBtn} href={`#/rca/${rcas[0]!.id}`}>Open RCA</a>
           : <button className="btn primary" onClick={raiseRca}>Raise RCA</button>)}
-        {f.state === 'open' && can(app.actor, 'update_stage', a.fleet) && <button className="btn" onClick={() => setSheet('stage')}>Change stage</button>}
-        {f.state === 'open' && f.locations.length > 0 && a.assetClass !== 'fixed_plant' && can(app.actor, 'move_location', a.fleet) && <button className="btn" onClick={() => setSheet('move')}>Move</button>}
+        {/* Every action for the stop is here too (Ope, 3 Dec 2026), the same as the unit page header. */}
+        {f.state === 'open' && (() => {
+          const act = (label: string, mode: 'stage' | 'move' | 'release' | 'eta' | 'switch' | 'void', ok: boolean, cls = 'btn') => <button key={label} className={cls} disabled={!ok} onClick={() => setSheet(mode)}>{label}</button>;
+          return (
+            <>
+              {act('Release', 'release', can(app.actor, 'set_clear_flag', a.fleet), 'btn primary')}
+              {act('Stage', 'stage', can(app.actor, 'update_stage', a.fleet))}
+              {a.assetClass !== 'fixed_plant' && f.locations.length > 0 && act('Move', 'move', can(app.actor, 'move_location', a.fleet))}
+              {act('ETA', 'eta', can(app.actor, 'set_clear_flag', a.fleet))}
+              {act('Switch type', 'switch', can(app.actor, 'reclassify_flag', a.fleet))}
+              {act('Void', 'void', can(app.actor, 'void_flag', a.fleet), 'btn danger')}
+            </>
+          );
+        })()}
         {real && can(app.actor, 'create_actions') && <a className="btn" style={linkBtn} href={newHref('actions', { kind: 'flag', unitId: a.id, flagId: f.id })}>Raise action</a>}
       </div>
       {sheet && <FlagSheet asset={a} initial={sheet} onClose={() => setSheet(false)} />}

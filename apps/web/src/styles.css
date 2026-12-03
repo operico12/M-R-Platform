@@ -228,8 +228,9 @@ td.num, th.num { text-align: right; }
 /* ---------- sheet ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 10; }
 .sheet {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--surface); z-index: 11;
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.2); padding: var(--s4); overflow: auto;
+  /* A centred dialog, not a side panel (Ope, 3 Dec 2026). */
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(640px, 94vw); max-height: 90vh;
+  background: var(--surface); z-index: 11; border-radius: 12px; box-shadow: 0 12px 48px rgba(0, 0, 0, 0.35); padding: var(--s4); overflow: auto;
 }
 .sheet h3 { margin-top: 0; font-size: 20px; }
 .sheet .close { position: absolute; top: 12px; right: 12px; }
@@ -653,3 +654,8 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .tvt-top strong { font-size: 15px; } .tvt-top span { font-size: 13px; font-weight: 600; }
 .tvt-bot { font-size: 11px; opacity: .9; }
 .tvt-op { background: #2f8f4e; } .tvt-sc { background: #3d7fc4; } .tvt-un { background: #c04646; } .tvt-sb { background: #c9a227; color: #1b1500; } .tvt-pk { background: #3a424f; color: #cfd6e0; }
+.tvtypes { display: flex; gap: 6px; flex-wrap: wrap; }
+.tvtypes button { background: #232c3a; color: #fff; border: 1px solid #3a4658; border-radius: 16px; padding: 5px 14px; font-size: 16px; cursor: pointer; }
+.tvtypes button[aria-pressed="true"] { background: #3d6fb4; border-color: #3d6fb4; font-weight: 700; }
+.tvt-more { font-size: 11px; opacity: .85; margin-top: 2px; line-height: 1.25; }
+.tvt:has(.tvt-more) { min-height: 62px; }

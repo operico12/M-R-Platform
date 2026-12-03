@@ -75,7 +75,6 @@ export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: 
           <div className="stack" style={{ marginTop: 12 }}>
             <button type="button" className="btn danger big" onClick={() => setMode('down')}>Mark unit down</button>
             {canFlag && <button type="button" className="btn big" onClick={() => setMode('flag')}>Add flag (standby, park)</button>}
-            <button type="button" className="btn big" onClick={() => setMode('more')}>More</button>
           </div>
         )}
         {!flag && mode === 'flag' && !plant && (
@@ -525,7 +524,7 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
   const menu = mode === 'none';
   return (
     <div className="stack">
-      {!menu && <button type="button" className="linklike small" onClick={() => setMode('none')}>← More</button>}
+      {!menu && startWith === 'none' && <button type="button" className="linklike small" onClick={() => setMode('none')}>← Back</button>}
       {menu && (
         <div className="card">
           <div className={`status ${flag.type === 'scheduled' ? 'sched' : 'down'}`}>{flag.type === 'scheduled' ? '▲ SCHEDULED' : '■ UNSCHEDULED'}</div>
