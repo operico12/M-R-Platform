@@ -630,3 +630,26 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .us-bubble-meta { margin-top: 3px; }
 .us-composer { border-top: 1px solid var(--border, #3a4150); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .us-composer textarea { width: 100%; }
+
+/* TV wall: one screen, no scrolling, scaled to fit (Ope, 3 Dec 2026). */
+.tv { height: 100vh; overflow: hidden; }
+.tv main { padding: 0; height: 100vh; }
+.tvwall { height: 100vh; display: flex; flex-direction: column; background: #10141b; color: #fff; }
+.tvhead { display: flex; align-items: center; gap: 18px; padding: 10px 20px; border-bottom: 1px solid #2b3340; flex: 0 0 auto; }
+.tvhead h1 { margin: 0; font-size: 28px; margin-right: auto; }
+.tvcount { font-size: 20px; font-weight: 700; padding: 4px 12px; border-radius: 6px; }
+.tvc-op { background: #2f8f4e; } .tvc-sc { background: #3d7fc4; } .tvc-un { background: #c04646; }
+.tvmuted { opacity: .7; font-size: 18px; }
+.tvexit { color: #fff; opacity: .25; text-decoration: none; font-size: 20px; padding: 0 6px; }
+.tvexit:hover { opacity: 1; }
+.tvfit { flex: 1 1 auto; overflow: hidden; position: relative; padding: 12px 16px; }
+.tvinner { transform-origin: top left; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.tvgroup { background: #1a212b; border-radius: 8px; padding: 8px 10px 10px; flex: 1 1 auto; }
+.tvgroup h2 { margin: 0 0 8px; font-size: 16px; text-align: center; background: #34476b; border-radius: 4px; padding: 3px 8px; }
+.tvgroup h2 span { opacity: .75; font-weight: 400; }
+.tvtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.tvt { border-radius: 5px; padding: 5px 8px; min-height: 44px; color: #fff; display: flex; flex-direction: column; justify-content: space-between; }
+.tvt-top, .tvt-bot { display: flex; justify-content: space-between; gap: 8px; }
+.tvt-top strong { font-size: 15px; } .tvt-top span { font-size: 13px; font-weight: 600; }
+.tvt-bot { font-size: 11px; opacity: .9; }
+.tvt-op { background: #2f8f4e; } .tvt-sc { background: #3d7fc4; } .tvt-un { background: #c04646; } .tvt-sb { background: #c9a227; color: #1b1500; } .tvt-pk { background: #3a424f; color: #cfd6e0; }
