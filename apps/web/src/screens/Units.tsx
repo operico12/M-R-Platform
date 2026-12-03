@@ -55,7 +55,7 @@ export function UnitPage({ id }: { id: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const a = app.ds.assets.find((x) => x.id === id);
-  const [sheet, setSheet] = useState<Asset | null>(null);
+  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'stage' | 'more' } | null>(null);
   // Stops marked in the Down flags table, to raise one RCA over them.
   const [marked, setMarked] = useState<string[]>([]);
   if (!a) return <p>Unit not found.</p>;
@@ -90,7 +90,9 @@ export function UnitPage({ id }: { id: string }) {
         <span className="muted">{a.model} · {a.fleet} · serial {a.serial} · {a.externalAssetId}</span>
         <span className={`status ${s.status === 'parked' ? 'stale' : s.status}`}>{STATUS_WORD[s.status]}</span>
         {since && <span className="small muted">{s.flag ? '↓ down' : '↑ up'} {fmtHours(hoursSince(since, app.now))}</span>}
-        <button className="btn primary" onClick={() => setSheet(a)}>{s.flag ? 'Update flag' : app.actor.role === 'technician' ? 'Propose down' : 'Flag down'}</button>
+        {/* Ope, 3 Dec 2026: Flag down opens the mark-down form itself; Add flag applies to the latest event (stage and waits on a stop, standby and park when up). */}
+        <button className="btn primary" onClick={() => setSheet({ asset: a, initial: s.flag ? 'more' : 'down' })}>{s.flag ? 'Update flag' : app.actor.role === 'technician' ? 'Propose down' : 'Flag down'}</button>
+        <button className="btn" onClick={() => setSheet({ asset: a, initial: s.flag ? 'stage' : 'flag' })}>Add flag</button>
         {can(app.actor, 'create_actions') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('actions', { kind: 'unit', unitId: a.id })}>Raise action</a>}
       </div>
       {(() => {
@@ -193,7 +195,7 @@ export function UnitPage({ id }: { id: string }) {
       <UnitComponents unitId={id} />
       <UnitCondition unitId={id} />
 
-      {sheet && <FlagSheet asset={sheet} onClose={() => setSheet(null)} />}
+      {sheet && <FlagSheet asset={sheet.asset} initial={sheet.initial} onClose={() => setSheet(null)} />}
     </div>
   );
 }
