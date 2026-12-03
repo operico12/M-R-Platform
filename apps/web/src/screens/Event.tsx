@@ -2,7 +2,7 @@
 // Shows the stop, its repair details, event notes (technician progress, new findings) and the history of the event.
 
 import type { Asset, DownFlag, LocationInterval, StageInterval } from '@mr/core';
-import { LOCATION_LABELS, STAGE_LABELS, buildEvents, can, correctStart, eventHours, markInvestigation, stageHours, timeToFirstWrench, workOrdersForFlag } from '@mr/core';
+import { LOCATION_LABELS, STAGE_LABELS, buildEvents, can, correctStart, eventHours, stageHours, timeToFirstWrench, workOrdersForFlag } from '@mr/core';
 import { Fragment, useState } from 'react';
 import { FlagSheet } from '../components/FlagSheet';
 import { fmtHours, fromLocalInput, locationLabel, siteTime, toLocalInput } from '../format';
@@ -15,7 +15,7 @@ const linkBtn = { display: 'inline-flex', alignItems: 'center', textDecoration: 
 export function EventPage({ id }: { id: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState<false | 'stage' | 'move'>(false);
   const opened = app.flags.find((x) => x.id === id);
   const a = opened && app.ds.assets.find((x) => x.id === opened.unitId);
   if (!opened || !a) return <p>Event not found. <a href="#/units">Units</a></p>;
@@ -34,9 +34,8 @@ export function EventPage({ id }: { id: string }) {
   const ids = new Set(fl.map((x) => x.id));
   const rcas = app.rcas.filter((r) => r.flagIds.some((x) => ids.has(x)) || (r.source.flagId !== undefined && ids.has(r.source.flagId)));
   const real = f.state === 'open' || f.state === 'released';
-  // One action: raising the RCA also marks the stop for investigation (Ope, 3 Dec 2026).
+  // One action: submitting the RCA also marks the stop for investigation (done in the RCA form on save, not on this click).
   const raiseRca = () => {
-    if (can(app.actor, 'mark_investigation') && !(f.investigation && !f.investigation.clearedAt)) app.run(a, (ctx) => markInvestigation(ctx, f, 'RCA raised'));
     window.location.hash = newHref('rca', { kind: 'flag', unitId: a.id, flagIds: [f.id] }).replace(/^#/, '');
   };
   const hrs = (iso: string, end: string | null) => fmtHours(((end ? Date.parse(end) : Date.parse(app.now)) - Date.parse(iso)) / 3_600_000);
@@ -50,10 +49,11 @@ export function EventPage({ id }: { id: string }) {
         {real && can(app.actor, 'run_rcas') && (rcas.length
           ? <a className="btn" style={linkBtn} href={`#/rca/${rcas[0]!.id}`}>Open RCA</a>
           : <button className="btn primary" onClick={raiseRca}>Raise RCA</button>)}
-        {f.state === 'open' && can(app.actor, 'update_stage', a.fleet) && <button className="btn" onClick={() => setSheet(true)}>Change stage</button>}
+        {f.state === 'open' && can(app.actor, 'update_stage', a.fleet) && <button className="btn" onClick={() => setSheet('stage')}>Change stage</button>}
+        {f.state === 'open' && f.locations.length > 0 && a.assetClass !== 'fixed_plant' && can(app.actor, 'move_location', a.fleet) && <button className="btn" onClick={() => setSheet('move')}>Move</button>}
         {real && can(app.actor, 'create_actions') && <a className="btn" style={linkBtn} href={newHref('actions', { kind: 'flag', unitId: a.id, flagId: f.id })}>Raise action</a>}
       </div>
-      {sheet && <FlagSheet asset={a} initial="stage" onClose={() => setSheet(false)} />}
+      {sheet && <FlagSheet asset={a} initial={sheet} onClose={() => setSheet(false)} />}
       <div className="trust">
         <span>Down {siteTime(start, tz, true)}</span>
         <span>{f.end ? `Out ${siteTime(f.end, tz, true)}` : 'Still down'}</span>

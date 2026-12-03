@@ -3,7 +3,7 @@
 // closed with a root cause or cancelled with a reason, and can be reopened.
 
 import {
-  EMPTY_FILTER, FISHBONE, analyse, can, cancelRca, closeRca, editRca, filterFromQuery, filterToQuery, flagSystem, rcaActions, rcaFlagIds, reopenRca, startRca,
+  EMPTY_FILTER, FISHBONE, analyse, can, cancelRca, closeRca, editRca, filterFromQuery, filterToQuery, flagSystem, markInvestigation, rcaActions, rcaFlagIds, reopenRca, startRca,
   ACTION_STATUS_LABELS, rcaTimeline, type ActionSource, type FishboneCategory, type Rca,
 } from '@mr/core';
 import { DraftBox } from '../components/DraftBox';
@@ -82,6 +82,12 @@ function NewRca({ query }: { query: string }) {
   const save = () => {
     const r = app.runImprove('rcas', (ctx) => startRca(ctx, app.rcas, { title, problem, source, lead, flagIds }, leads.map((u) => u.id)));
     if (!r.ok) return setErrors(r.errors);
+    // Submitting an RCA also marks its stops for investigation (Ope, 3 Dec 2026); only on save, never on opening the form.
+    for (const id of flagIds) {
+      const fl = app.flags.find((x) => x.id === id);
+      const unit = fl && app.ds.assets.find((x) => x.id === fl.unitId);
+      if (fl && unit && can(app.actor, 'mark_investigation') && !(fl.investigation && !fl.investigation.clearedAt)) app.run(unit, (ctx) => markInvestigation(ctx, fl, `RCA raised: ${title}`));
+    }
     window.location.hash = `#/rca/${(r.records.at(-1) as Rca).id}`;
   };
   return (
