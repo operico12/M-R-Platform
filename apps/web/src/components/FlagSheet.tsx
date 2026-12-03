@@ -12,6 +12,7 @@ import {
   confirmProposal,
   currentLocation,
   currentStage,
+  endStage,
   flagDown,
   lineName,
   moveLocation,
@@ -564,6 +565,18 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
             ) : (
               <Locked who="Technicians and supervisors in this area" />
             )}
+            {canStage && (
+              <p className="small" style={{ margin: '8px 0 0' }}>
+                {cur ? (
+                  <>
+                    {STAGE_LABELS[cur.stage]} since {siteTime(cur.start, tz, true)}{' '}
+                    <button type="button" className="btn" disabled={loc?.kind === 'towing'} aria-label={`End stage ${STAGE_LABELS[cur.stage]}`} onClick={() => setR(app.run(asset, (ctx) => endStage(ctx, flag)))}>End stage</button>
+                  </>
+                ) : (
+                  <span className="muted">No stage running. Pick one above.</span>
+                )}
+              </p>
+            )}
           </div>
           {asset.assetClass !== 'fixed_plant' && <WaitPanel asset={asset} />}
         </>
@@ -587,7 +600,7 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
 
       {mode === 'move' && <MovePanel asset={asset} flag={flag} setR={setR} done={onDone} />}
       {mode === 'eta' && <EtaPanel asset={asset} flag={flag} setR={setR} done={onDone} />}
-      {mode === 'switch' && <ReasonPanel label={`Switch to ${flag.type === 'scheduled' ? 'unscheduled' : 'scheduled'}`} hint="Closes this flag now and opens a linked one with the same stage and location (R7)." onGo={(reason) => { const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason })); setR(x); if (x.ok) onDone(); }} />}
+      {mode === 'switch' && <SwitchPanel asset={asset} flag={flag} setR={setR} onDone={onDone} />}
       {mode === 'void' && <ReasonPanel label="Void flag" hint="Entered in error. Kept in the audit trail, removed from every KPI." onGo={(reason) => { const x = app.run(asset, (ctx) => voidFlag(ctx, flag, reason)); setR(x); if (x.ok) onDone(); }} />}
       {mode === 'release' && <ReleasePanel asset={asset} flag={flag} setR={setR} onDone={onDone} />}
     </div>
@@ -595,6 +608,42 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
 }
 
 // ---------- move, ETA, release ----------
+
+/** Switch type: the reason, and a prompt to end the waiting flags that still run (Ope, 3 Dec 2026). */
+function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; onDone: () => void }) {
+  const app = useApp();
+  const running = openWaits(asset.id, app.waits);
+  const [reason, setReason] = useState('');
+  const [ending, setEnding] = useState<string[]>(() => running.map((w) => w.id));
+  const label = (code: string) => app.waitKinds.find((k) => k.code === code)?.label ?? code;
+  const to = flag.type === 'scheduled' ? 'unscheduled' : 'scheduled';
+  const go = () => {
+    const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason }));
+    setR(x);
+    if (!x.ok) return;
+    for (const id of ending) app.runWaits(asset, (c) => endWait(c, id, new Date().toISOString()));
+    onDone();
+  };
+  return (
+    <div className="card">
+      <h3>Switch to {to}</h3>
+      <p className="small muted">Closes this flag now and opens a linked one with the same stage and location (R7).</p>
+      <label className="field"><span>Reason</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      {running.length > 0 && (
+        <fieldset className="field" style={{ border: 0, padding: 0 }}>
+          <legend className="small"><strong>Still waiting for</strong> <span className="muted">(end the ones that belonged to the {flag.type} stop)</span></legend>
+          {running.map((w) => (
+            <label key={w.id} className="row small" style={{ gap: 8, alignItems: 'center' }}>
+              <input type="checkbox" checked={ending.includes(w.id)} onChange={(e) => setEnding(e.target.checked ? [...ending, w.id] : ending.filter((x) => x !== w.id))} />
+              End {label(w.kind)}{w.note ? ` · ${w.note}` : ''}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <button className="btn primary" disabled={!reason} onClick={go}>Switch to {to}</button>
+    </div>
+  );
+}
 
 function MovePanel({ asset, flag, setR, done }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; done: () => void }) {
   const app = useApp();
