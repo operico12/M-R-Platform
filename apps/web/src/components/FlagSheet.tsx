@@ -615,21 +615,40 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
 function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; onDone: () => void }) {
   const app = useApp();
   const running = openWaits(asset.id, app.waits);
+  const plant = asset.assetClass === 'fixed_plant';
+  const systems = Object.keys(plant ? PLANT_SYSTEMS : SYSTEMS);
   const [reason, setReason] = useState('');
+  const [to, setTo] = useState<'scheduled' | 'unscheduled'>(flag.type === 'scheduled' ? 'unscheduled' : 'scheduled');
+  const [newSystem, setNewSystem] = useState('');
+  const [closedSystem, setClosedSystem] = useState(flag.system ?? '');
   const [ending, setEnding] = useState<string[]>(() => running.map((w) => w.id));
   const label = (code: string) => app.waitKinds.find((k) => k.code === code)?.label ?? code;
-  const to = flag.type === 'scheduled' ? 'unscheduled' : 'scheduled';
+  const another = flag.type === 'unscheduled' && to === 'unscheduled';
+  const needClosed = flag.type === 'unscheduled' && !flag.system;
+  const ready = !!reason && (to !== 'unscheduled' || !!newSystem) && (!needClosed || !!closedSystem);
   const go = () => {
-    const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason }));
+    const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason, to, system: to === 'unscheduled' ? newSystem : undefined, closedSystem: flag.type === 'unscheduled' ? closedSystem || undefined : undefined }));
     setR(x);
     if (!x.ok) return;
     for (const id of ending) app.runWaits(asset, (c) => endWait(c, id, new Date().toISOString()));
     onDone();
   };
+  const sysSelect = (v: string, set: (s: string) => void) => (
+    <select value={v} onChange={(e) => set(e.target.value)}><option value="">Choose…</option>{systems.map((s) => <option key={s}>{s}</option>)}</select>
+  );
   return (
     <div className="card">
-      <h3>Switch to {to}</h3>
-      <p className="small muted">Closes this flag now and opens a linked one with the same stage and location (R7).</p>
+      <h3>{another ? 'Another unscheduled problem' : `Switch to ${to}`}</h3>
+      <p className="small muted">Closes this flag now and opens a linked one in the same event, with the same stage and location (R7). Both times are kept.</p>
+      <div className="chips" style={{ marginBottom: 12 }}>
+        {(['scheduled', 'unscheduled'] as const).map((t) => (
+          <button key={t} className="chip" aria-pressed={to === t} onClick={() => setTo(t)}>{t === flag.type ? `Another ${t}` : `Switch to ${t}`}</button>
+        ))}
+      </div>
+      {flag.type === 'unscheduled' && (
+        <label className="field"><span>What was the issue on the work being closed?</span>{sysSelect(closedSystem, setClosedSystem)}</label>
+      )}
+      {to === 'unscheduled' && <label className="field"><span>What is the issue on the new unscheduled work?</span>{sysSelect(newSystem, setNewSystem)}</label>}
       <label className="field"><span>Reason</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {running.length > 0 && (
         <fieldset className="field" style={{ border: 0, padding: 0 }}>
@@ -642,7 +661,7 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
           ))}
         </fieldset>
       )}
-      <button className="btn primary" disabled={!reason} onClick={go}>Switch to {to}</button>
+      <button className="btn primary" disabled={!ready} onClick={go}>{another ? 'Close and open next problem' : `Switch to ${to}`}</button>
     </div>
   );
 }

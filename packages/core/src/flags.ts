@@ -466,10 +466,15 @@ export function moveLocation(ctx: FlagContext, flag: DownFlag, input: LocationIn
 
 // ---------- T7 switch type ----------
 
-export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; reason: string; reasonCode?: string; system?: string }): CommandResult {
+export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; reason: string; reasonCode?: string; system?: string; to?: 'scheduled' | 'unscheduled'; closedSystem?: string }): CommandResult {
   if (flag.state !== 'open') return fail('Only an open flag can switch type.');
   if (!can(ctx.actor, 'reclassify_flag', areaOf(ctx))) return fail('You cannot switch the flag type.');
   if (!input.reason) return fail('A reason is required to switch type.');
+  const to = input.to ?? (flag.type === 'scheduled' ? 'unscheduled' : 'scheduled');
+  // Ope 3 Dec 2026: a second unscheduled problem closes the first and stays in the same event. Its issue is required,
+  // and the part being closed keeps its own issue (system) so each problem has its own failure data.
+  if (to === 'unscheduled' && !input.system) return fail('Say what the issue is on the new unscheduled work.');
+  if (flag.type === 'unscheduled' && !(input.closedSystem ?? flag.system)) return fail('Say what the issue was on the unscheduled work being closed.');
   const at = input.at ?? ctx.now;
   const errs = backdateErrors(ctx, at);
   if (ms(at) <= ms(flag.start)) errs.push('The switch must be after the flag started.');
@@ -478,6 +483,7 @@ export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; 
     ...flag,
     state: 'released',
     end: at,
+    system: input.closedSystem ?? flag.system,
     stages: closeLast(flag.stages, at),
     locations: closeLast(flag.locations, at),
     notes: [flag.notes, `Closed by type switch: ${input.reason}`].filter(Boolean).join('\n'),
@@ -489,7 +495,7 @@ export function switchType(ctx: FlagContext, flag: DownFlag, input: { at?: Iso; 
     tenantId: flag.tenantId,
     siteId: flag.siteId,
     unitId: flag.unitId,
-    type: flag.type === 'scheduled' ? 'unscheduled' : 'scheduled',
+    type: to,
     state: 'open',
     reasonCode: input.reasonCode ?? flag.reasonCode,
     system: input.system ?? flag.system,

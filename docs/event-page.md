@@ -43,3 +43,11 @@ press Enter on it) to open that event. The new-RCA link can still carry several 
 - **Events table paging.** 10, 25, 50 or 100 rows per page.
 - **Technicians.** Several people can be on an event at different times, and the same person can be put on and taken off again. The card is a table: hours per person over all their stints, stints, and since when. **Started** and **Take off** accept a time (site time, blank for now): not before the stop began, not in the future. Needs SQL `20261203000001_assignment_times.sql` (the database used to stamp "now" on every assignment). `technicianTotals` in `unit-notes.ts`.
 - **Add flag** on the event page (open event only) opens the waiting flags for this event; **Add flag** on the unit page applies to the unit's open event.
+
+## Issue prompt on switches (Ope, 3 Dec 2026)
+
+Switch type now also offers "Another unscheduled problem". It closes the current flag and opens a linked one in the same event
+(`linkKind: 'type_switch'`), so the event stays one event and both times are kept. The prompt asks for the issue (system) on the
+unscheduled work being closed, if it has none, and for the issue on any new unscheduled work. Each flag keeps its own system, so
+each problem has its own failure data. Two unscheduled flags in one event are not tagged Multi (Multi is scheduled plus unscheduled).
+No KPI formula changes. Rule: `switchType` in `packages/core/src/flags.ts`; tests in `packages/core/test/event-multi.test.ts`.

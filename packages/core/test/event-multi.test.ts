@@ -42,3 +42,24 @@ describe('Multi events: a type switch keeps one event with the time of both type
     expect(historyBeforeEvent(items, ev[0]!.flags).map((i) => i.refId)).toEqual(['s0']);
   });
 });
+
+describe('A second unscheduled problem closes the first and stays in the same event', () => {
+  const mk = () => {
+    const s = new Store(truck('ht2'));
+    s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Brake fault', system: 'Brakes', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
+    return s;
+  };
+  it('needs the issue of the new work', () => {
+    const s = mk();
+    const r = switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'Steering also faulty', to: 'unscheduled' });
+    expect(r.ok).toBe(false);
+  });
+  it('keeps each issue on its own flag, one event', () => {
+    const s = mk();
+    s.apply(switchType(s.ctx(at('10:00')), s.flags[0]!, { reason: 'Steering also faulty', to: 'unscheduled', system: 'Steering', closedSystem: 'Brakes' }));
+    expect(s.flags.map((f) => [f.type, f.system, f.state])).toEqual([['unscheduled', 'Brakes', 'released'], ['unscheduled', 'Steering', 'open']]);
+    const ev = buildEvents(s.flags, DEFAULT_FLAG_RULES, at('12:00'));
+    expect(ev).toHaveLength(1);
+    expect(eventHours(ev[0]!, at('12:00')).multi).toBe(false);
+  });
+});
