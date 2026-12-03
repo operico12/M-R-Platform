@@ -2,9 +2,9 @@
 // page link, so a view can be bookmarked or sent to someone.
 
 import { EMPTY_FILTER, SYSTEMS, type AnalyticsFilter, type Dataset, type RangePreset } from '@mr/core';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-type ListKey = 'models' | 'units' | 'types' | 'systems' | 'components' | 'modes' | 'where' | 'lines' | 'detection' | 'shifts' | 'crews' | 'weekdays';
+export type ListKey = 'models' | 'units' | 'types' | 'systems' | 'components' | 'modes' | 'where' | 'lines' | 'detection' | 'shifts' | 'crews' | 'weekdays';
 
 export interface Option { value: string; label: string }
 
@@ -29,8 +29,13 @@ export function filterOptions(ds: Dataset): Record<ListKey, { title: string; opt
 
 const PRESETS: Array<[RangePreset, string]> = [['7d', '7 days'], ['28d', '28 days'], ['90d', '90 days']];
 
-export function FilterBar({ ds, value, onChange, matched, extra }: { ds: Dataset; value: AnalyticsFilter; onChange: (f: AnalyticsFilter) => void; matched: ReactNode; extra?: ReactNode }) {
+export function FilterBar({ ds, value, onChange, matched, extra, primary }: { ds: Dataset; value: AnalyticsFilter; onChange: (f: AnalyticsFilter) => void; matched: ReactNode; extra?: ReactNode; primary?: ListKey[] }) {
   const opts = filterOptions(ds);
+  // With `primary`, the other lists sit under "More filters" (open while any of them is in use).
+  const allKeys = Object.keys(opts) as ListKey[];
+  const rest = primary ? allKeys.filter((k) => !primary.includes(k)) : [];
+  const restActive = rest.reduce((n, k) => n + (value[k] as string[]).length, 0) + (primary && value.failuresOnly ? 1 : 0);
+  const [more, setMore] = useState(false);
   // One list open at a time; a click elsewhere closes it.
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -56,6 +61,25 @@ export function FilterBar({ ds, value, onChange, matched, extra }: { ds: Dataset
   }
   if (value.failuresOnly) chips.push({ text: 'Failures only', clear: () => set({ failuresOnly: false }) });
 
+  const list = (k: ListKey) => {
+    const n = (value[k] as string[]).length;
+    return (
+      <details key={k}>
+        <summary className={n ? 'on' : ''}>{opts[k].title}{n ? ` (${n})` : ''} ▾</summary>
+        <div className="pop">
+          {k === 'systems' && (
+            <label style={{ borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
+              <input type="checkbox" checked={value.systemsExclude} onChange={(e) => set({ systemsExclude: e.target.checked })} /> Everything except the ticked
+            </label>
+          )}
+          {opts[k].options.map((o) => (
+            <label key={o.value}><input type="checkbox" checked={(value[k] as string[]).includes(o.value)} onChange={() => toggle(k, o.value)} /> {o.label}</label>
+          ))}
+        </div>
+      </details>
+    );
+  };
+
   return (
     <section className="card" aria-label="Filters">
       <div className="filterbar" ref={bar}>
@@ -70,29 +94,22 @@ export function FilterBar({ ds, value, onChange, matched, extra }: { ds: Dataset
             <input type="date" aria-label="To" value={range.to} min={range.from} onChange={(e) => e.target.value && set({ range: { from: range.from, to: e.target.value } })} />
           </>
         )}
-        {(Object.keys(opts) as ListKey[]).map((k) => {
-          const n = (value[k] as string[]).length;
-          return (
-            <details key={k}>
-              <summary className={n ? 'on' : ''}>{opts[k].title}{n ? ` (${n})` : ''} ▾</summary>
-              <div className="pop">
-                {k === 'systems' && (
-                  <label style={{ borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
-                    <input type="checkbox" checked={value.systemsExclude} onChange={(e) => set({ systemsExclude: e.target.checked })} /> Everything except the ticked
-                  </label>
-                )}
-                {opts[k].options.map((o) => (
-                  <label key={o.value}><input type="checkbox" checked={(value[k] as string[]).includes(o.value)} onChange={() => toggle(k, o.value)} /> {o.label}</label>
-                ))}
-              </div>
-            </details>
-          );
-        })}
+        {(primary ?? allKeys).map((k) => list(k))}
+        {primary && <button className="chip" style={{ minHeight: 40 }} aria-expanded={more || restActive > 0} aria-pressed={restActive > 0} onClick={() => setMore(!more)}>{more || restActive > 0 ? 'Fewer filters' : 'More filters'}{restActive ? ` (${restActive})` : ''}</button>}
+        {!primary && (
         <label className="small" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
           <input type="checkbox" checked={value.failuresOnly} onChange={(e) => set({ failuresOnly: e.target.checked })} /> Failures only
-        </label>
+        </label>)}
         {extra}
       </div>
+      {primary && (more || restActive > 0) && (
+        <div className="filterbar" style={{ marginTop: 'var(--s2)' }}>
+          {rest.map((k) => list(k))}
+          <label className="small" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" checked={value.failuresOnly} onChange={(e) => set({ failuresOnly: e.target.checked })} /> Failures only
+          </label>
+        </div>
+      )}
       <div className="active-chips">
         <strong className="small">{matched}</strong>
         {chips.map((c) => <button key={c.text} onClick={c.clear} aria-label={`Remove filter ${c.text}`}>{c.text} ✕</button>)}
@@ -101,6 +118,7 @@ export function FilterBar({ ds, value, onChange, matched, extra }: { ds: Dataset
     </section>
   );
 }
+
 
 /** A date in the site time zone, never the browser's (CLAUDE.md rule 7). */
 function isoDay(timeZone: string, offsetDays: number): string {

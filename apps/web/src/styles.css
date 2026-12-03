@@ -647,3 +647,12 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
   .menu--open .sb-body { display: flex; }
   .sb-pin { opacity: 0.6; }
 }
+
+/* Downtime analysis page */
+.an-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--s3); align-items: start; }
+@media (max-width: 1000px) { .an-grid { grid-template-columns: minmax(0, 1fr); } }
+.an-events td.nowrap, .an-events th.nowrap { white-space: nowrap; }
+.an-events tr.clickable { cursor: pointer; }
+.an-events tr.clickable:hover td { background: var(--surface-2); }
+.reliab-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s2); padding-bottom: 4px; }
+.reliab-tabs .chip { flex-shrink: 0; }
