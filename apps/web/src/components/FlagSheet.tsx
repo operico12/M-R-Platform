@@ -55,11 +55,11 @@ import { ParkControl } from '../screens/UnitScreen';
  * button) shows the down form; `initial: 'flag'` (Add flag) shows the standby flags and Park. Opened from the row itself it first
  * asks which. A down unit shows its own panel (stage, waiting flags, release).
  */
-export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' }) {
+export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: () => void; initial?: 'down' | 'flag' | 'release' }) {
   const app = useApp();
   const plant = asset.assetClass === 'fixed_plant';
   const flag = (plant ? app.plant.flags : app.flags).find((f) => f.unitId === asset.id && (f.state === 'open' || f.state === 'proposed'));
-  const [mode, setMode] = useState<'down' | 'flag' | undefined>(plant ? 'down' : initial);
+  const [mode, setMode] = useState<'down' | 'flag' | undefined>(plant ? 'down' : initial === 'release' ? undefined : initial);
   const canFlag = can(app.actor, 'set_standby', asset.fleet) || can(app.actor, 'set_lifecycle', asset.fleet);
   const back = !plant && <button type="button" className="linklike small" style={{ marginBottom: 8 }} onClick={() => setMode(undefined)}>← Other actions</button>;
   return (
@@ -80,7 +80,7 @@ export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: 
           <>
             {back}
             <StandbyPanel asset={asset} onDone={onClose} />
-            <ParkPanel asset={asset} />
+            <ParkPanel asset={asset} onDone={onClose} />
           </>
         )}
         {!flag && mode === 'down' && (
@@ -90,7 +90,7 @@ export function FlagSheet({ asset, onClose, initial }: { asset: Asset; onClose: 
           </>
         )}
         {flag?.state === 'proposed' && (plant ? <PlantProposalPanel asset={asset} flag={flag} /> : <ProposalPanel asset={asset} flag={flag} />)}
-        {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} />}
+        {flag?.state === 'open' && <OpenFlagPanel asset={asset} flag={flag} onDone={onClose} startWith={initial === 'release' ? 'release' : 'none'} />}
         <p className="small muted" style={{ marginTop: 24 }}>
           {plant ? <a href="#/plant" onClick={onClose}>Open plant overview →</a> : <a href={`#/unit/${asset.id}`} onClick={onClose}>Open unit page →</a>}
         </p>
@@ -160,7 +160,7 @@ function StandbyPanel({ asset, onDone }: { asset: Asset; onDone: () => void }) {
 // ---------- park (docs/parked.md) ----------
 
 /** Parked is a flag for an operational unit: it leaves calendar hours until the unit is returned to service. */
-function ParkPanel({ asset }: { asset: Asset }) {
+function ParkPanel({ asset, onDone }: { asset: Asset; onDone: () => void }) {
   const app = useApp();
   if (!can(app.actor, 'set_lifecycle', asset.fleet)) return null;
   const parked = app.ds.lifecycle.some((l) => l.assetId === asset.id && l.status !== 'active' && Date.parse(l.start) <= Date.parse(app.now) && (!l.end || Date.parse(app.now) < Date.parse(l.end)));
@@ -168,7 +168,7 @@ function ParkPanel({ asset }: { asset: Asset }) {
     <section className="standby-panel">
       <strong>{parked ? 'Parked' : 'Park the unit'}</strong>
       <p className="small muted" style={{ margin: '4px 0 8px' }}>{parked ? 'Parked time leaves calendar hours, so it does not count against PA.' : 'For a unit set aside for a long time (storage, waiting on a decision). Parked time leaves calendar hours.'}</p>
-      <ParkControl a={asset} />
+      <ParkControl a={asset} onDone={onDone} />
     </section>
   );
 }
@@ -496,11 +496,11 @@ function PlantProposalPanel({ asset, flag }: { asset: Asset; flag: DownFlag }) {
 
 // ---------- open flag ----------
 
-function OpenFlagPanel({ asset, flag, onDone }: { asset: Asset; flag: DownFlag; onDone: () => void }) {
+function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Asset; flag: DownFlag; onDone: () => void; startWith?: 'none' | 'release' }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const [r, setR] = useState<CommandResult | null>(null);
-  const [mode, setMode] = useState<'none' | 'move' | 'release' | 'switch' | 'void' | 'eta'>('none');
+  const [mode, setMode] = useState<'none' | 'move' | 'release' | 'switch' | 'void' | 'eta'>(startWith);
   const cur = currentStage(flag);
   const loc = currentLocation(flag);
   const eta = flag.etas.at(-1);
@@ -565,9 +565,9 @@ function OpenFlagPanel({ asset, flag, onDone }: { asset: Asset; flag: DownFlag; 
       </div>
       {!canFlag && <Locked who="Supervisors, reliability engineers and superintendents" />}
 
-      {mode === 'move' && <MovePanel asset={asset} flag={flag} setR={setR} done={() => setMode('none')} />}
-      {mode === 'eta' && <EtaPanel asset={asset} flag={flag} setR={setR} done={() => setMode('none')} />}
-      {mode === 'switch' && <ReasonPanel label={`Switch to ${flag.type === 'scheduled' ? 'unscheduled' : 'scheduled'}`} hint="Closes this flag now and opens a linked one with the same stage and location (R7)." onGo={(reason) => { const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason })); setR(x); if (x.ok) setMode('none'); }} />}
+      {mode === 'move' && <MovePanel asset={asset} flag={flag} setR={setR} done={onDone} />}
+      {mode === 'eta' && <EtaPanel asset={asset} flag={flag} setR={setR} done={onDone} />}
+      {mode === 'switch' && <ReasonPanel label={`Switch to ${flag.type === 'scheduled' ? 'unscheduled' : 'scheduled'}`} hint="Closes this flag now and opens a linked one with the same stage and location (R7)." onGo={(reason) => { const x = app.run(asset, (ctx) => switchType(ctx, flag, { reason })); setR(x); if (x.ok) onDone(); }} />}
       {mode === 'void' && <ReasonPanel label="Void flag" hint="Entered in error. Kept in the audit trail, removed from every KPI." onGo={(reason) => { const x = app.run(asset, (ctx) => voidFlag(ctx, flag, reason)); setR(x); if (x.ok) onDone(); }} />}
       {mode === 'release' && <ReleasePanel asset={asset} flag={flag} setR={setR} onDone={onDone} />}
     </div>
