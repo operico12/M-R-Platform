@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FLAG_RULES } from '../src/config.js';
-import { flagDown, switchType } from '../src/flags.js';
+import { changeStage, correctStart, flagDown, switchType } from '../src/flags.js';
 import { buildEvents, eventHours } from '../src/kpis.js';
 import { historyBeforeEvent, historyOfEvent, type HistoryItem } from '../src/unit-history.js';
 import { L, Store, truck } from './helpers.js';
@@ -61,5 +61,31 @@ describe('A second unscheduled problem closes the first and stays in the same ev
     const ev = buildEvents(s.flags, DEFAULT_FLAG_RULES, at('12:00'));
     expect(ev).toHaveLength(1);
     expect(eventHours(ev[0]!, at('12:00')).multi).toBe(false);
+  });
+});
+
+describe('Correcting when a stage or place began', () => {
+  const mk = () => {
+    const s = new Store(truck('ht3'));
+    s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Breakdown', system: 'Hydraulics', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
+    return s;
+  };
+  it('moves the start of the stop with its first stage and place, and needs a reason', () => {
+    const s = mk();
+    expect(correctStart(s.ctx(at('12:00')), s.flags[0]!, { kind: 'location', index: 0, start: at('07:30'), reason: '' }).ok).toBe(false);
+    s.apply(correctStart(s.ctx(at('12:00')), s.flags[0]!, { kind: 'location', index: 0, start: at('07:30'), reason: 'Operator radioed it at 07:30' }));
+    const f = s.flags[0]!;
+    expect([f.start, f.locations[0]!.start, f.stages[0]?.start ?? f.start]).toEqual([at('07:30'), at('07:30'), at('07:30')]);
+  });
+  it('moves a later boundary and the row before it, and refuses a time that crosses the row before', () => {
+    const s = mk();
+    s.apply(changeStage(s.ctx(at('09:00')), s.flags[0]!, { stage: 'waiting_line', at: at('09:00') }));
+    const f = s.flags[0]!;
+    const i = f.stages.length - 1;
+    expect(correctStart(s.ctx(at('12:00')), f, { kind: 'stage', index: i, start: at('07:00'), reason: 'x' }).ok).toBe(false);
+    s.apply(correctStart(s.ctx(at('12:00')), f, { kind: 'stage', index: i, start: at('08:45'), reason: 'Logged late' }));
+    const g = s.flags[0]!;
+    expect(g.stages[i]!.start).toBe(at('08:45'));
+    expect(g.stages[i - 1]!.end).toBe(at('08:45'));
   });
 });

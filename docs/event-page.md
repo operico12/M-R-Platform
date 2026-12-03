@@ -64,3 +64,15 @@ the time between downs, worked out from the stops, so nothing new is stored and 
   while the unit was up (notes with no stop attached). A note on a stop stays with the stop.
 - The window is the last 90 days. A period still running shows "running".
 - Not built: opening a period for its own page, and wait tags on a period (they belong to a stop). No KPI formula changes.
+
+## Notes tabs and corrected times (Ope, 3 Dec 2026)
+
+- The Notes card has three tabs: **Event notes** (chat-style bubbles, author and time under each, composer at the bottom, Save note),
+  **History** (every filter, plus what happened before the event) and **Earlier notes** (notes on the unit from before the event).
+- **Change time** on every row of the Stages and Places tables (`correctStart` in `packages/core/src/flags.ts`, tests in
+  `test/event-multi.test.ts`). It moves the From of that row and the To of the row before it. Row 1 is when the stop started, so the
+  stop and the first row of the other table move with it. A reason is required, and the old and new flag go to the audit log.
+  Permissions: `update_stage` for stages, `move_location` for places, plus `set_clear_flag` for the first row. A stop that continues
+  an earlier one (type switch) is changed on the earlier stop. Backdating limits (R4) and overlap with other stops (R3) apply.
+  No migration: the existing flag save already carries stage and place times. No KPI formula changes.
+- New action, New project and New RCA pages have a Back button.

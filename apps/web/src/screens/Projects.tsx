@@ -133,7 +133,7 @@ function NewProject({ query }: { query: string }) {
   };
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
-      <div className="page-head"><h2>New project</h2><span className="muted small">It starts as an idea; the superintendent approves it.</span></div>
+      <div className="page-head"><button type="button" className="btn" onClick={() => window.history.back()} aria-label="Back">← Back</button><h2>New project</h2><span className="muted small">It starts as an idea; the superintendent approves it.</span></div>
       <section className="card">
         <label className="field"><span>Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
         <label className="field"><span>Charter: the problem, the goal and why now</span><textarea rows={4} value={charter} onChange={(e) => setCharter(e.target.value)} /></label>

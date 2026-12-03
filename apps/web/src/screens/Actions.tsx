@@ -151,7 +151,7 @@ function NewAction({ query }: { query: string }) {
 
   return (
     <div className="stack" style={{ maxWidth: 640 }}>
-      <div className="page-head"><h2>New action</h2></div>
+      <div className="page-head"><button type="button" className="btn" onClick={() => window.history.back()} aria-label="Back">← Back</button><h2>New action</h2></div>
       <section className="card">
         <label className="field"><span>What needs doing</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example: add hose clamp check to the 500 h PM" autoFocus /></label>
         <label className="field"><span>Detail (optional)</span><textarea rows={3} value={detail} onChange={(e) => setDetail(e.target.value)} /></label>

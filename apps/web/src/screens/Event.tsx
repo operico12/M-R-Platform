@@ -1,10 +1,11 @@
 // One event: a single down flag (docs/event-page.md). Opened by clicking a stop in the unit's Down flags table.
 // Shows the stop, its repair details, event notes (technician progress, new findings) and the history of the event.
 
-import { LOCATION_LABELS, STAGE_LABELS, buildEvents, can, eventHours, markInvestigation, stageHours, timeToFirstWrench, workOrdersForFlag } from '@mr/core';
-import { useState } from 'react';
+import type { Asset, DownFlag, LocationInterval, StageInterval } from '@mr/core';
+import { LOCATION_LABELS, STAGE_LABELS, buildEvents, can, correctStart, eventHours, markInvestigation, stageHours, timeToFirstWrench, workOrdersForFlag } from '@mr/core';
+import { Fragment, useState } from 'react';
 import { FlagSheet } from '../components/FlagSheet';
-import { fmtHours, locationLabel, siteTime } from '../format';
+import { fmtHours, fromLocalInput, locationLabel, siteTime, toLocalInput } from '../format';
 import { newHref } from '../improve/describe';
 import { useApp } from '../store';
 import { HistoryCard, InvestigationCard, RepairDetailsCard, TechniciansCard } from './UnitScreen';
@@ -77,29 +78,65 @@ export function EventPage({ id }: { id: string }) {
               <div><dt>RCAs</dt><dd>{rcas.length ? rcas.map((r) => <a key={r.id} href={`#/rca/${r.id}`} style={{ marginRight: 8 }}>{r.title}</a>) : <span className="muted">None</span>}</dd></div>
             </dl>
             <h4>Stages</h4>
-            <div className="table-wrap" style={{ maxHeight: 240 }}>
-              <table>
-                <thead><tr><th>Stage</th><th>From</th><th>To</th><th className="num">Time</th></tr></thead>
-                <tbody>{fl.flatMap((x) => x.stages).map((s, i) => (
-                  <tr key={i}><td>{STAGE_LABELS[s.stage]}{s.reason ? ` · ${s.reason}` : ''}</td><td>{siteTime(s.start, tz, true)}</td><td>{s.end ? siteTime(s.end, tz, true) : 'now'}</td><td className="num">{hrs(s.start, s.end)}</td></tr>
-                ))}</tbody>
-              </table>
-            </div>
+            <TimeTable kind="stage" a={a} fl={fl} />
             <h4>Places</h4>
-            <div className="table-wrap" style={{ maxHeight: 240 }}>
-              <table>
-                <thead><tr><th>Place</th><th>From</th><th>To</th><th className="num">Time</th></tr></thead>
-                <tbody>{fl.flatMap((x) => x.locations).map((l, i) => (
-                  <tr key={i}><td>{l.kind === 'shop_line' ? locationLabel({ ...f, locations: [l] }, app.ds) : `${LOCATION_LABELS[l.kind]}${l.fieldLocation ? ` · ${l.fieldLocation}` : ''}`}</td><td>{siteTime(l.start, tz, true)}</td><td>{l.end ? siteTime(l.end, tz, true) : 'now'}</td><td className="num">{hrs(l.start, l.end)}</td></tr>
-                ))}</tbody>
-              </table>
-            </div>
+            <TimeTable kind="location" a={a} fl={fl} />
           </section>
         </div>
         <div className="stack">
           <HistoryCard a={a} f={f} flags={fl} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Stages or places of an event, each From time can be corrected with a reason (Ope, 3 Dec 2026). */
+function TimeTable({ kind, a, fl }: { kind: 'stage' | 'location'; a: Asset; fl: DownFlag[] }) {
+  const app = useApp();
+  const tz = app.ds.site.timeZone;
+  const [edit, setEdit] = useState<string | null>(null);
+  const [when, setWhen] = useState('');
+  const [why, setWhy] = useState('');
+  const [err, setErr] = useState<string[] | null>(null);
+  const rows = fl.flatMap((x) => (kind === 'stage' ? x.stages : x.locations).map((r, i) => ({ flag: x, i, r })));
+  const may = can(app.actor, kind === 'stage' ? 'update_stage' : 'move_location', a.fleet);
+  const name = (x: DownFlag, r: (typeof rows)[number]['r']) =>
+    kind === 'stage'
+      ? `${STAGE_LABELS[(r as StageInterval).stage]}${(r as StageInterval).reason ? ` · ${(r as StageInterval).reason}` : ''}`
+      : (r as LocationInterval).kind === 'shop_line' ? locationLabel({ ...x, locations: [r as LocationInterval] }, app.ds) : `${LOCATION_LABELS[(r as LocationInterval).kind]}${(r as LocationInterval).fieldLocation ? ` · ${(r as LocationInterval).fieldLocation}` : ''}`;
+  const save = (x: DownFlag, i: number) => {
+    const res = app.run(a, (ctx) => correctStart(ctx, x, { kind, index: i, start: fromLocalInput(when, tz), reason: why }));
+    if (res.ok) { setEdit(null); setWhy(''); setErr(null); } else setErr(res.errors);
+  };
+  return (
+    <div className="table-wrap" style={{ maxHeight: 280 }}>
+      <table>
+        <thead><tr><th>{kind === 'stage' ? 'Stage' : 'Place'}</th><th>From</th><th>To</th><th className="num">Time</th>{may && <th />}</tr></thead>
+        <tbody>{rows.map(({ flag, i, r }) => {
+          const key = `${flag.id}:${i}`;
+          const hrs = ((r.end ? Date.parse(r.end) : Date.parse(app.now)) - Date.parse(r.start)) / 3_600_000;
+          return (
+            <Fragment key={key}>
+              <tr><td>{name(flag, r)}</td><td>{siteTime(r.start, tz, true)}</td><td>{r.end ? siteTime(r.end, tz, true) : 'now'}</td><td className="num">{fmtHours(hrs)}</td>
+                {may && <td><button type="button" className="linklike small" onClick={() => { setEdit(edit === key ? null : key); setWhen(toLocalInput(r.start, tz)); setWhy(''); setErr(null); }}>Change time</button></td>}
+              </tr>
+              {edit === key && (
+                <tr><td colSpan={5}>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
+                    <label className="field"><span>Started (site time)</span><input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
+                    <label className="field" style={{ flex: 1, minWidth: 200 }}><span>Why it is being corrected</span><input value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+                    <button className="btn primary" disabled={!when || !why.trim()} onClick={() => save(flag, i)}>Save</button>
+                    <button className="btn" onClick={() => setEdit(null)}>Cancel</button>
+                  </div>
+                  {err && <div className="errors" role="alert">{err.join(' ')}</div>}
+                  <p className="small muted" style={{ margin: '4px 0 0' }}>Moves the end of the row before it too. The first row moves when the stop started. The old value stays in the audit log.</p>
+                </td></tr>
+              )}
+            </Fragment>
+          );
+        })}</tbody>
+      </table>
     </div>
   );
 }

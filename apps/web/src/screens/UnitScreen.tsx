@@ -298,27 +298,65 @@ export function HistoryCard({ a, f, flags }: { a: Asset; f: DownFlag; flags?: Do
       })}
     </ol>
   );
-  return (
-    <section className="card">
-      <h3>Notes and history</h3>
-      {may ? (
-        <div className="stack us-notes" style={{ marginBottom: 12 }}>
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Progress on the work, a new finding, or anything the next person should know" aria-label="Note" />
-          <div><button className="btn primary" disabled={!text.trim()} onClick={add}>Add note</button></div>
-        </div>
-      ) : <p className="small muted">Technicians, supervisors, reliability engineers and superintendents add notes.</p>}
-      <Errors e={err} />
-      <div className="chips" role="radiogroup" aria-label="Show" style={{ marginBottom: 8 }}>
-        {([['all', 'All'], ['stops', 'Stops and repairs'], ['notes', 'Notes'], ['standby', 'Standby and parked']] as const).map(([k, l]) => (
-          <button key={k} type="button" className="chip" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>
+  const [tab, setTab] = useState<'event' | 'history' | 'earlier'>('event');
+  // Chat-style notes (Ope, 3 Dec 2026): oldest first, author and time under each bubble, composer at the bottom.
+  const canVoid = (h: HistoryItem) => !h.voided && ((noteBy(h.refId) === app.actor.userId && may) || hasRole(app.actor, 'superintendent'));
+  const bubbles = (list: HistoryItem[], empty: string) => {
+    const ns = list.filter((h) => h.kind === 'note').sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
+    if (!ns.length) return <p className="small muted">{empty}</p>;
+    return (
+      <div className="us-bubbles">
+        {ns.map((h) => (
+          <div key={h.refId} className={h.voided ? 'us-voided' : undefined}>
+            <div className="us-bubble">{h.text}</div>
+            <div className="small muted us-bubble-meta">
+              {who(h.by)} • {siteTime(h.at, tz, true)}
+              {canVoid(h) && (voiding === h.refId ? (
+                <span className="row" style={{ display: 'inline-flex', marginLeft: 8 }}><input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why it is wrong" aria-label="Reason" /><button className="btn" disabled={!why.trim()} onClick={() => doVoid(h.refId)}>Void note</button><button className="linklike small" onClick={() => setVoiding(null)}>Cancel</button></span>
+              ) : <button className="linklike small" style={{ marginLeft: 8 }} onClick={() => { setVoiding(h.refId); setWhy(''); }}>Void</button>)}
+            </div>
+          </div>
         ))}
       </div>
-      {picked.length === 0 ? <p className="small muted">Nothing recorded on this event yet.</p> : rows(shown)}
-      {picked.length > 40 && <button className="linklike small" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${picked.length}`}</button>}
-      <h4 style={{ marginTop: 16 }}>Before this event</h4>
-      <p className="small muted" style={{ marginTop: 0 }}>What happened to {a.unitNumber} earlier, newest first (up to {before.length >= 250 ? '250' : 'all'} items).</p>
-      {pickedBefore.length === 0 ? <p className="small muted">Nothing earlier on record.</p> : rows(shownBefore)}
-      {pickedBefore.length > 25 && <button className="linklike small" onClick={() => setAllBefore(!allBefore)}>{allBefore ? 'Show less' : `Show all ${pickedBefore.length}`}</button>}
+    );
+  };
+  return (
+    <section className="card">
+      <h3>Notes</h3>
+      <div className="us-tabs" role="tablist">
+        {([['event', 'Event notes'], ['history', 'History'], ['earlier', 'Earlier notes']] as const).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : undefined} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+      {tab === 'event' && (
+        <>
+          {bubbles(items, 'No notes on this event yet.')}
+          {may ? (
+            <div className="us-composer">
+              <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Start typing a note" aria-label="Note" />
+              <div style={{ textAlign: 'right' }}><button className="btn primary" disabled={!text.trim()} onClick={add}>Save note</button></div>
+            </div>
+          ) : <p className="small muted">Technicians, supervisors, reliability engineers and superintendents add notes.</p>}
+          <Errors e={err} />
+        </>
+      )}
+      {tab === 'history' && (
+        <>
+          <div className="chips" role="radiogroup" aria-label="Show" style={{ marginBottom: 8 }}>
+            {([['all', 'All'], ['stops', 'Stops and repairs'], ['notes', 'Notes'], ['standby', 'Standby and parked']] as const).map(([k, l]) => (
+              <button key={k} type="button" className="chip" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>
+            ))}
+          </div>
+          {picked.length === 0 ? <p className="small muted">Nothing recorded on this event yet.</p> : rows(shown)}
+          {picked.length > 40 && <button className="linklike small" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${picked.length}`}</button>}
+          <h4 style={{ marginTop: 16 }}>Before this event</h4>
+          <p className="small muted" style={{ marginTop: 0 }}>What happened to {a.unitNumber} earlier, newest first (up to {before.length >= 250 ? '250' : 'all'} items).</p>
+          {pickedBefore.length === 0 ? <p className="small muted">Nothing earlier on record.</p> : rows(shownBefore)}
+          {pickedBefore.length > 25 && <button className="linklike small" onClick={() => setAllBefore(!allBefore)}>{allBefore ? 'Show less' : `Show all ${pickedBefore.length}`}</button>}
+        </>
+      )}
+      {tab === 'earlier' && bubbles(before, `No earlier notes on ${a.unitNumber}.`)}
+      {tab !== 'event' && <Errors e={err} />}
     </section>
   );
 }
