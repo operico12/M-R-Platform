@@ -93,8 +93,9 @@ function PlacesHistory() {
           </thead>
           <tbody>
             {pg.rows.map((r) => (
-              <tr key={r.key} style={r.counted ? undefined : { opacity: 0.55, textDecoration: 'line-through' }}>
-                <td><a href={`#/unit/${r.unitId}`}>{r.unitNumber}</a></td>
+              <tr key={r.key} tabIndex={0} title="Open the event: place, status, notes, repair details and history" style={{ cursor: 'pointer', ...(r.counted ? {} : { opacity: 0.55, textDecoration: 'line-through' }) }}
+                onClick={() => { window.location.hash = `#/event/${r.flagId}`; }} onKeyDown={(e) => { if (e.key === 'Enter') window.location.hash = `#/event/${r.flagId}`; }}>
+                <td><a href={`#/unit/${r.unitId}`} onClick={(e) => e.stopPropagation()}>{r.unitNumber}</a></td>
                 <td>{r.model}</td>
                 <td>{r.location}</td>
                 <td>{r.status}</td>
