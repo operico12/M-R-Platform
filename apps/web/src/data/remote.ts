@@ -357,7 +357,10 @@ export async function saveStandby(siteId: string, rows: StandbyFlag[], audit: Au
 
 /** Park a unit or return it to service (docs/parked.md, SQL 30). */
 export async function saveLifecycle(siteId: string, assetId: string, status: 'active' | 'parked', at: string, audit: AuditEntry[]): Promise<void> {
-  must(await remote!.rpc('app_set_lifecycle', { p_site: siteId, p_asset: assetId, p_status: status, p_at: at }));
+  const r = await remote!.rpc('app_set_lifecycle', { p_site: siteId, p_asset: assetId, p_status: status, p_at: at });
+  // PGRST202: the function is not in the database yet. Say which migration to run instead of a bare error.
+  if (r.error && (r.error as { code?: string }).code === 'PGRST202') throw new Error('The database is missing the park and return update. Run supabase/migrations/20261202000001_lifecycle.sql');
+  must(r);
   if (audit.length) must(await remote!.rpc('app_log', { p_site: siteId, p_entries: audit }));
 }
 
