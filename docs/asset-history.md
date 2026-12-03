@@ -46,3 +46,16 @@ export include the time, in site time. It is a read-only copy; nothing is writte
 
 - Column filters (the other system has a filter on each header). Search and the date range cover it for now.
 - Standby, wait and parked time. Those are on each unit's History card on the unit screen.
+
+## History of all units, by event (Ope, 3 Dec 2026)
+
+The page now opens on **Events**: one row per downtime event for every unit (linked flags are one event; a type switch is tagged ◆ Multi
+with the scheduled and unscheduled hours shown). The old place-by-place table is the **Places** tab.
+
+- Columns: unit, model, type, system or reason (and "failure" when the event counts as one), place (first, and the latest if it moved),
+  down since, out, down hours, in repair, waiting, work order. Click a row to open the event; the unit number opens the unit.
+- Filters: search, from and to (site time) with Last 7 days / 30 days / 90 days / 1 year, equipment type, model, type (unscheduled,
+  scheduled, multi), state (still down, released), failures only, include voided and proposed. The default range is 30 days.
+- Sort by any column, page 10, 25, 50 or 100, and export every matching row as CSV with the same columns plus equipment type and state.
+- Code: `packages/core/src/event-history.ts`, tests in `test/event-history.test.ts`. Durations are calculated (rule 4). No KPI changes.
+- TV mode is no longer in the menu; it is the 📺 button on the status board.

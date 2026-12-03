@@ -44,4 +44,5 @@ export * from './unit-notes.js';
 export * from './unit-history.js';
 export * from './operating.js';
 export * from './fleet-history.js';
+export * from './event-history.js';
 export * from './lifecycle.js';
