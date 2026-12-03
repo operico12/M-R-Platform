@@ -500,7 +500,7 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const [r, setR] = useState<CommandResult | null>(null);
-  const [mode, setMode] = useState<'none' | 'move' | 'release' | 'switch' | 'void' | 'eta'>(startWith);
+  const [mode, setMode] = useState<'none' | 'stage' | 'move' | 'release' | 'switch' | 'void' | 'eta'>(startWith);
   const cur = currentStage(flag);
   const loc = currentLocation(flag);
   const eta = flag.etas.at(-1);
@@ -510,60 +510,71 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
   const shift = shiftAt(app.ds.calendar, app.now);
 
   const stages: Stage[] = ['waiting_crew', 'in_repair', 'waiting_parts', 'waiting_labour', 'waiting_other', 'ready_for_release'];
+  // Ope, 3 Dec 2026: one thing at a time. The menu shows the stop and the buttons; a button shows only its own panel.
+  const menu = mode === 'none';
   return (
     <div className="stack">
-      <div className="card">
-        <div className={`status ${flag.type === 'scheduled' ? 'sched' : 'down'}`}>{flag.type === 'scheduled' ? '▲ SCHEDULED' : '■ UNSCHEDULED'}</div>
-        <div style={{ fontSize: 18, fontWeight: 700 }}>{flag.reasonCode}</div>
-        <div className="small">
-          Down {fmtHours(hoursSince(flag.start, app.now))} since {siteTime(flag.start, tz, true)} · {stageLabel(flag)} · {locationLabel(flag, app.ds)}
+      {!menu && <button type="button" className="linklike small" onClick={() => setMode('none')}>← More</button>}
+      {menu && (
+        <div className="card">
+          <div className={`status ${flag.type === 'scheduled' ? 'sched' : 'down'}`}>{flag.type === 'scheduled' ? '▲ SCHEDULED' : '■ UNSCHEDULED'}</div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>{flag.reasonCode}</div>
+          <div className="small">
+            Down {fmtHours(hoursSince(flag.start, app.now))} since {siteTime(flag.start, tz, true)} · {stageLabel(flag)} · {locationLabel(flag, app.ds)}
+          </div>
+          <div className="small">
+            ETA: {eta ? siteTime(eta.eta, tz, true) : <strong style={{ color: 'var(--down)' }}>No ETA</strong>}
+            {flag.etas.length > 1 && <span className="muted"> (first: {siteTime(flag.etas[0]!.eta, tz)})</span>}
+          </div>
+          <div className="small muted">Shift: {shift.name}, crew {shift.crew ?? '—'} · Source: {flag.source}</div>
         </div>
-        <div className="small">
-          ETA: {eta ? siteTime(eta.eta, tz, true) : <strong style={{ color: 'var(--down)' }}>No ETA</strong>}
-          {flag.etas.length > 1 && <span className="muted"> (first: {siteTime(flag.etas[0]!.eta, tz)})</span>}
-        </div>
-        <div className="small muted">Shift: {shift.name}, crew {shift.crew ?? '—'} · Source: {flag.source}</div>
-      </div>
+      )}
 
-      <div>
-        <div className="field">
-          <span>Stage</span>
-          {canStage ? (
-            <div className="chips">
-              {stages.map((s) => (
-                <button
-                  key={s}
-                  className="chip"
-                  aria-pressed={cur?.stage === s}
-                  disabled={loc?.kind === 'towing'}
-                  onClick={() => {
-                    if (cur?.stage === s) return;
-                    const reason = s === 'waiting_other' ? window.prompt(`Reason (${app.rules.waitingOtherReasons.join(', ')})`) ?? '' : undefined;
-                    setR(app.run(asset, (ctx) => changeStage(ctx, flag, { stage: s, reason })));
-                  }}
-                >
-                  <FlagIcon code={s} />{STAGE_LABELS[s]}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Locked who="Technicians and supervisors in this area" />
-          )}
-        </div>
-      </div>
-
-      {asset.assetClass !== 'fixed_plant' && <WaitPanel asset={asset} />}
+      {mode === 'stage' && (
+        <>
+          <div className="field">
+            <span>Stage</span>
+            {canStage ? (
+              <div className="chips">
+                {stages.map((s) => (
+                  <button
+                    key={s}
+                    className="chip"
+                    aria-pressed={cur?.stage === s}
+                    disabled={loc?.kind === 'towing'}
+                    onClick={() => {
+                      if (cur?.stage === s) return;
+                      const reason = s === 'waiting_other' ? window.prompt(`Reason (${app.rules.waitingOtherReasons.join(', ')})`) ?? '' : undefined;
+                      setR(app.run(asset, (ctx) => changeStage(ctx, flag, { stage: s, reason })));
+                    }}
+                  >
+                    <FlagIcon code={s} />{STAGE_LABELS[s]}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <Locked who="Technicians and supervisors in this area" />
+            )}
+          </div>
+          {asset.assetClass !== 'fixed_plant' && <WaitPanel asset={asset} />}
+        </>
+      )}
 
       <Result r={r} />
 
-      <div className="row">
-        {asset.assetClass !== 'fixed_plant' && <button className="btn" disabled={!canMove} onClick={() => setMode('move')}>Move</button>}
-        <button className="btn" disabled={!canFlag} onClick={() => setMode('eta')}>ETA</button>
-        <button className="btn" disabled={!can(app.actor, 'reclassify_flag', asset.fleet)} onClick={() => setMode('switch')}>Switch type</button>
-        <button className="btn primary" disabled={!canFlag} onClick={() => setMode('release')}>Release</button>
-        <button className="btn danger" disabled={!can(app.actor, 'void_flag', asset.fleet)} onClick={() => setMode('void')}>Void</button>
-      </div>
-      {!canFlag && <Locked who="Supervisors, reliability engineers and superintendents" />}
+      {menu && (
+        <>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <button className="btn" disabled={!canStage} onClick={() => setMode('stage')}>Stage and flags</button>
+            {asset.assetClass !== 'fixed_plant' && <button className="btn" disabled={!canMove} onClick={() => setMode('move')}>Move</button>}
+            <button className="btn" disabled={!canFlag} onClick={() => setMode('eta')}>ETA</button>
+            <button className="btn" disabled={!can(app.actor, 'reclassify_flag', asset.fleet)} onClick={() => setMode('switch')}>Switch type</button>
+            <button className="btn primary" disabled={!canFlag} onClick={() => setMode('release')}>Release</button>
+            <button className="btn danger" disabled={!can(app.actor, 'void_flag', asset.fleet)} onClick={() => setMode('void')}>Void</button>
+          </div>
+          {!canFlag && <Locked who="Supervisors, reliability engineers and superintendents" />}
+        </>
+      )}
 
       {mode === 'move' && <MovePanel asset={asset} flag={flag} setR={setR} done={onDone} />}
       {mode === 'eta' && <EtaPanel asset={asset} flag={flag} setR={setR} done={onDone} />}
@@ -573,6 +584,8 @@ function OpenFlagPanel({ asset, flag, onDone, startWith = 'none' }: { asset: Ass
     </div>
   );
 }
+
+// ---------- move, ETA, release ----------
 
 function MovePanel({ asset, flag, setR, done }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; done: () => void }) {
   const app = useApp();
