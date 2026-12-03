@@ -50,3 +50,13 @@ of design 3 (icon bar) and design 5 (pinned and search). Code: `packages/core/sr
 - **Plant overview** is left out of the menu lists while the site has no plant structure, except for the admin who sets it up. Search still finds it.
 - The unit page header no longer repeats the unit number when the ERP asset ID is the same.
 - Each page already has one home group. The Pinned list and the search show pages again by design; that is not a second home.
+
+## Sidebar (Ope, 3 Dec 2026)
+
+Replaces the icon bar and pop-out. One sidebar, always open on a computer:
+
+- Search box on top (`Ctrl K` or `/` from anywhere outside a text box; Enter opens the first match) and a bell that opens Alerts, with a red dot while any are open. Ctrl K used to open the calculator finder; that is now Ctrl + Shift + K.
+- Pinned and Recent (when there are any), then the groups as section headings (Today, Assets, Analyse, Improve, Data, Admin), each page with its own icon, the open page outlined. A heading folds its pages (kept on the device; a red dot shows on a folded group with something waiting). Pin with the star on a row.
+- At the bottom: You (who is signed in, role picker in the demo, Sign out) and Day/Night.
+- On a phone the sidebar is a ☰ button on a top bar; it opens the same list.
+- Groups and pages are unchanged (`menu.ts`).
