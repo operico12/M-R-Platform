@@ -51,3 +51,16 @@ Switch type now also offers "Another unscheduled problem". It closes the current
 unscheduled work being closed, if it has none, and for the issue on any new unscheduled work. Each flag keeps its own system, so
 each problem has its own failure data. Two unscheduled flags in one event are not tagged Multi (Multi is scheduled plus unscheduled).
 No KPI formula changes. Rule: `switchType` in `packages/core/src/flags.ts`; tests in `packages/core/test/event-multi.test.ts`.
+
+## Operational events (Ope, 3 Dec 2026)
+
+The Events table on the unit page has a Down / Operational toggle (Down is the default). Operational shows the operating periods:
+the time between downs, worked out from the stops, so nothing new is stored and no migration is needed
+(`operatingPeriods` in `packages/core/src/operating.ts`, tests in `test/operating.test.ts`).
+
+- Down time (counting flags) is cut out and stays in the Down view. Standby and wait time never move PA.
+- **Parked is its own period**, not operating time (Ope's call). A "Show parked periods" tick hides it.
+- Each period shows hours, hours in use, break/standby hours by reason (standby flags, KPI-044/045), and the notes written
+  while the unit was up (notes with no stop attached). A note on a stop stays with the stop.
+- The window is the last 90 days. A period still running shows "running".
+- Not built: opening a period for its own page, and wait tags on a period (they belong to a stop). No KPI formula changes.
