@@ -92,3 +92,8 @@ notes**, the **history** of the event with up to 250 earlier items of the unit b
   cleared with a reason, never deleted. Both steps go to the audit log.
 - Marked stops are listed on the RCA page under "Marked for investigation", each with a "Start RCA" link.
 - Who: a supervisor, a reliability engineer or a superintendent (`mark_investigation`).
+
+## No More button (Ope, 3 Dec 2026)
+
+A down unit lists every action in the header: Release, Add flag, Stage, Move, ETA, Switch type, Void, Raise action. Each opens the
+sheet on only that panel. There is no More menu.
