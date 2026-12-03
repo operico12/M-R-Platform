@@ -318,7 +318,7 @@ export function HistoryCard({ a, f }: { a: Asset; f: DownFlag }) {
 }
 
 /** Park a unit, or return it to service (docs/parked.md). For supervisors and up. */
-export function ParkControl({ a }: { a: Asset }) {
+export function ParkControl({ a, onDone }: { a: Asset; onDone?: () => void }) {
   const app = useApp();
   const parked = unitIsParked(app.ds.lifecycle, a.id, app.now);
   const [open, setOpen] = useState(false);
@@ -327,7 +327,7 @@ export function ParkControl({ a }: { a: Asset }) {
   if (!can(app.actor, 'set_lifecycle', a.fleet)) return null;
   const go = () => {
     const r = app.runLifecycle(a, (c) => (parked ? returnToService(c, { reason }) : parkUnit(c, { reason })));
-    if (r.ok) { setOpen(false); setReason(''); setErr(null); } else setErr(r.errors);
+    if (r.ok) { setOpen(false); setReason(''); setErr(null); onDone?.(); } else setErr(r.errors);
   };
   if (!open) return <button className="btn" onClick={() => setOpen(true)}>{parked ? 'Return to service' : 'Park unit'}</button>;
   return (

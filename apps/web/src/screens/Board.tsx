@@ -51,7 +51,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   // One press ends a standby flag or a wait tag from the board (docs/standby.md, docs/wait-tags.md). The row does not open.
   const [endError, setEndError] = useState<string | null>(null);
   // Clicking a unit opens its flag sheet (Ope, 2 Dec 2026: "when i click a unit from dashboard that is what i want"); the unit page is a link in it.
-  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' } | null>(null);
+  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'release' } | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const lastReading = new Map<string, string>();
@@ -115,7 +115,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     .map(([k, n]) => ({ key: k, sub: k.slice(g.length + 1) as BoardSub, n }))
     .sort((x, y) => y.n - x.n || BOARD_SUB_LABELS[x.sub].localeCompare(BOARD_SUB_LABELS[y.sub]));
   // A click opens the unit's own screen (docs/unit-screen.md); flag down and updates are there.
-  const pick = (a: Asset, initial?: 'down' | 'flag') => { if (!tv) setSheet({ asset: a, initial }); };
+  const pick = (a: Asset, initial?: 'down' | 'flag' | 'release') => { if (!tv) setSheet({ asset: a, initial }); };
   const hrs = (iso?: string | null) => (iso ? fmtHours(hoursSince(iso, app.now)) : '');
   const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : '');
   const groups = GROUPS;
@@ -138,8 +138,9 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     const f = r.flag;
     if (f) {
       const from = Date.parse(r.since ?? f.start);
-      const stop = app.waits.filter((w) => w.unitId === r.unitId && w.state !== 'voided' && Date.parse(w.start) >= from)
-        .sort((x, y) => Number(!!x.end) - Number(!!y.end) || Date.parse(x.start) - Date.parse(y.start));
+      // Only waits still running (Ope, 3 Dec 2026): an ended one is history, kept on the event page.
+      const stop = app.waits.filter((w) => w.unitId === r.unitId && w.state === 'open' && !w.end && Date.parse(w.start) >= from)
+        .sort((x, y) => Date.parse(x.start) - Date.parse(y.start));
       for (const w of stop) {
         const h = ((w.end ? Date.parse(w.end) : Date.parse(app.now)) - Date.parse(w.start)) / 3_600_000;
         const canEnd = !w.end && !tv && can(app.actor, 'set_waits', r.a.fleet);
@@ -195,7 +196,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
       <tr key={r.unitId} className={`brow br-${r.group}`} onClick={() => pick(r.a)} tabIndex={tv ? -1 : 0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(r.a); } }}
         aria-label={`${r.unitNumber}, ${statusText}${r.since ? `, ${f ? 'down' : 'up'} ${hrs(r.since)}` : ''}`}>
-        <td className="bt-unit"><strong>{r.unitNumber}</strong><span className="muted small">{r.model}</span></td>
+        <td className="bt-unit"><a href={`#/unit/${r.unitId}`} onClick={(e) => e.stopPropagation()} className="bt-unit-link"><strong>{r.unitNumber}</strong></a><span className="muted small">{r.model}</span></td>
         <td className="bt-status"><span className={`spill sp-${r.group}`}><span className="dot" />{statusText}</span></td>
         <td className="bt-where" data-label="Where">{f ? locationLabel(f, app.ds) : <span className="muted">In the field</span>}</td>
         <td className="bt-problem" data-label="Problem">{f ? f.reasonCode : <span className="muted">—</span>}</td>
@@ -223,14 +224,17 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </td>
         {!tv && (
           <td className="bt-actions" data-label="Actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            {/* Ope, 2 Dec 2026: three buttons at the end of the row: mark down, add flag, open unit. */}
+            {/* Ope, 3 Dec 2026: up unit = Mark down + Add flag; down unit = Release + More (move, ETA, switch type, void, waits). The unit number opens the unit page. */}
             {!f && (can(app.actor, 'set_clear_flag', r.a.fleet) || canPropose(app.actor, 'set_clear_flag', r.a.fleet)) && (
               <button type="button" className="btn bt-act bt-act-down" aria-label={`${can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'} ${r.unitNumber}`} onClick={() => pick(r.a, 'down')}>{can(app.actor, 'set_clear_flag', r.a.fleet) ? 'Mark down' : 'Propose down'}</button>
             )}
-            {(f ? can(app.actor, 'set_waits', r.a.fleet) : can(app.actor, 'set_standby', r.a.fleet)) && (
+            {!f && can(app.actor, 'set_standby', r.a.fleet) && (
               <button type="button" className="btn bt-act" aria-label={`Add flag on ${r.unitNumber}`} onClick={() => pick(r.a, 'flag')}>Add flag</button>
             )}
-            <a className="btn bt-act" href={`#/unit/${r.unitId}`} aria-label={`Open unit ${r.unitNumber}`}>Open unit</a>
+            {f?.state === 'open' && can(app.actor, 'set_clear_flag', r.a.fleet) && (
+              <button type="button" className="btn bt-act primary" aria-label={`Release ${r.unitNumber}`} onClick={() => pick(r.a, 'release')}>Release</button>
+            )}
+            {f && <button type="button" className="btn bt-act" aria-label={`More for ${r.unitNumber}`} onClick={() => pick(r.a)}>More</button>}
           </td>
         )}
       </tr>

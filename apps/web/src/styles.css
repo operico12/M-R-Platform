@@ -469,6 +469,7 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .br-unsched td:first-child { box-shadow: inset 4px 0 0 var(--down); }
 .br-sched td:first-child { box-shadow: inset 4px 0 0 var(--sched); }
 .br-standby td:first-child { box-shadow: inset 4px 0 0 var(--standby); }
+.bt-unit-link { color: inherit; text-decoration: none; } .bt-unit-link:hover strong { text-decoration: underline; }
 .bt-unit strong { display: block; font-size: 16px; }
 .bt-unit .muted { display: block; }
 .bt-time { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
