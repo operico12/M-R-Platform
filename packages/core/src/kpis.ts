@@ -347,7 +347,8 @@ export function computeKpis(input: KpiInput, p: Period): KpiResult {
     events: events.length,
     repairHours: repH,
     repairs,
-    mtbf: ratio(op, failures.length),
+    // No operating hours means no readings, so there is nothing to divide: "—", not 0 (reads as "fails constantly").
+    mtbf: op > 0 ? ratio(op, failures.length) : null,
     mttr: ratio(repH, repairs),
     meanDowntime: mdt,
     stageHours: stages,

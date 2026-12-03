@@ -244,7 +244,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         <h2>Fleet status · {type || 'All equipment'}</h2>
         <div className="trust">
           <span>Site time {siteTime(app.now, tz)}</span>
-          <span>Last sync {siteTime(app.lastSync, tz, true)}</span>
+          {/* Amber when the data is more than 15 minutes old, so a stale board is not mistaken for a live one. */}
+          <span style={Date.parse(app.now) - Date.parse(app.lastSync) > 15 * 60_000 ? { color: 'var(--warn, #d9a400)', fontWeight: 600 } : undefined} title={Date.parse(app.now) - Date.parse(app.lastSync) > 15 * 60_000 ? 'The data is more than 15 minutes old' : undefined}>Last sync {siteTime(app.lastSync, tz, true)}</span>
           <span>Data: synthetic fleet</span>
         </div>
         <a className="btn" href={`#/tv${type ? `?type=${encodeURIComponent(type)}` : ''}`} title="Full-screen wall for the shop TV: every unit on one screen, no scrolling">📺 TV mode</a>

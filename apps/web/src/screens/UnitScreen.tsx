@@ -47,7 +47,7 @@ export function UnitNow({ a, f }: { a: Asset; f: DownFlag }) {
 }
 
 /** System, major component, component, failure mode and findings, filled in while the stop is open. */
-export function RepairDetailsCard({ a, f }: { a: Asset; f: DownFlag }) {
+export function RepairDetailsCard({ a, f, title }: { a: Asset; f: DownFlag; title?: string }) {
   const app = useApp();
   const r = f.release ?? {};
   const editable = f.state === 'open' && can(app.actor, 'update_stage', a.fleet);
@@ -78,7 +78,7 @@ export function RepairDetailsCard({ a, f }: { a: Asset; f: DownFlag }) {
   return (
     <section className="card">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h3>Repair details</h3>
+        <h3>{title ?? 'Repair details'}</h3>
         {editable && !edit && <button className="btn" onClick={start}>Edit</button>}
       </div>
       {!edit ? (

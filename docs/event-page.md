@@ -102,3 +102,13 @@ the time between downs, worked out from the stops, so nothing new is stored and 
 The event page's "← Back" returns to the page the person came from (history, the unit, an RCA). Before it always went to the unit.
 "Open HT125" still opens the unit. The history page keeps its filters, range, sorting and view while away on an event, so Back
 returns to the same list (kept for this tab only, in memory).
+
+## Repair details per part, and fixes from the UI review (Ope, 3 Dec 2026)
+
+- A Multi event shows one Repair details card per part, newest first, each titled with its type and period. Only the open part can be edited.
+- **Switch type gives the new part its own reason.** Switching to unscheduled used the planned reason it came from ("Planned component change")
+  while the unit page showed the system, so the board and the unit page disagreed. Unscheduled now takes the system (as when marked down),
+  and switching to scheduled asks "What is the planned work?" from the planned reasons. Old switched stops keep the reason they had.
+- MTBF shows "—" when there are no operating hours (KPI-005 in `docs/kpi-dictionary.md`), not 0.
+- The Units page status "NO UPDATE" is now "No SMU reading": it means the last reading is over 14 hours old, not that the unit is down.
+- The board's Last sync turns amber when the data is more than 15 minutes old.

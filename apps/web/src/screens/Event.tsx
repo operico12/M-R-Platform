@@ -83,7 +83,11 @@ export function EventPage({ id }: { id: string }) {
 
       <div className="us-grid">
         <div className="stack">
-          <RepairDetailsCard key={`d-${f.id}`} a={a} f={f} />
+          {/* A Multi event keeps the repair details of every part, newest first; earlier parts are read-only (Ope, 3 Dec 2026). */}
+          {[...fl].reverse().map((x) => (
+            <RepairDetailsCard key={`d-${x.id}`} a={a} f={x}
+              title={fl.length > 1 ? `Repair details · ${x.type === 'scheduled' ? '▲ Scheduled' : '■ Unscheduled'} · ${siteTime(x.start, tz, true)} → ${x.end ? siteTime(x.end, tz, true) : 'now'}` : undefined} />
+          ))}
           <TechniciansCard a={a} f={f} flags={fl} />
           <InvestigationCard key={`i-${f.id}`} a={a} f={f} />
           <section className="card">
