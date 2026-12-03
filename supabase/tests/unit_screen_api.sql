@@ -132,6 +132,24 @@ begin
   if jsonb_array_length(app_load_assignments('10000000-0000-0000-0000-000000000002')) <> 1 then raise exception 'assignments not loaded'; end if;
 end $$;
 
+-- Assignment times (SQL 20261203): a start inside the stop is kept; before the stop or in the future is refused.
+select pg_temp.as_user('a0000000-0000-0000-0000-00000000000b');
+select app_save_assignments('10000000-0000-0000-0000-000000000002', '[{"id": "40000000-0000-0000-0000-000000000010", "unitId": "10000000-0000-0000-0000-000000000005",
+  "downFlagId": "20000000-0000-0000-0000-000000000001", "userId": "a0000000-0000-0000-0000-00000000000c", "state": "open", "start": "2026-10-27T00:00:00Z"}]');
+do $$ begin
+  if (select starts_at from flag_assignments where id = '40000000-0000-0000-0000-000000000010') <> '2026-10-27T00:00:00Z' then raise exception 'chosen start not kept'; end if;
+  begin
+    perform app_save_assignments('10000000-0000-0000-0000-000000000002', '[{"id": "40000000-0000-0000-0000-000000000011", "unitId": "10000000-0000-0000-0000-000000000005",
+      "downFlagId": "20000000-0000-0000-0000-000000000001", "userId": "a0000000-0000-0000-0000-00000000000e", "state": "open", "start": "2026-10-26T14:00:00Z"}]');
+    raise exception 'start before the stop accepted';
+  exception when check_violation then null; end;
+  begin
+    perform app_save_assignments('10000000-0000-0000-0000-000000000002', '[{"id": "40000000-0000-0000-0000-000000000012", "unitId": "10000000-0000-0000-0000-000000000005",
+      "downFlagId": "20000000-0000-0000-0000-000000000001", "userId": "a0000000-0000-0000-0000-00000000000e", "state": "open", "start": "2099-01-01T00:00:00Z"}]');
+    raise exception 'future start accepted';
+  exception when check_violation then null; end;
+end $$;
+
 rollback;
 \o
 \echo Unit screen API test passed

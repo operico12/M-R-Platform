@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_FLAG_RULES } from '../src/config.js';
+import { flagDown, switchType } from '../src/flags.js';
+import { buildEvents, eventHours } from '../src/kpis.js';
+import { historyBeforeEvent, historyOfEvent, type HistoryItem } from '../src/unit-history.js';
+import { L, Store, truck } from './helpers.js';
+
+const at = (hhmm: string) => L(`2026-10-26 ${hhmm}`);
+
+describe('Multi events: a type switch keeps one event with the time of both types', () => {
+  const s = new Store(truck('ht1'));
+  s.apply(flagDown(s.ctx(at('08:00')), { type: 'unscheduled', reasonCode: 'Breakdown', system: 'Hydraulics', start: at('08:00'), location: { kind: 'field', fieldLocation: 'Pit 2' } }));
+  const first = s.flags[0]!;
+  s.apply(switchType(s.ctx(at('10:00')), first, { reason: 'Found during PM' }));
+  const now = at('12:00');
+  const ev = buildEvents(s.flags, DEFAULT_FLAG_RULES, now);
+
+  it('is one event of two flags', () => expect(ev).toHaveLength(1));
+  it('2 h unscheduled + 2 h scheduled = 4 h, tagged multi', () => {
+    const h = eventHours(ev[0]!, now);
+    expect(h.unscheduled).toBeCloseTo(2, 5);
+    expect(h.scheduled).toBeCloseTo(2, 5);
+    expect(h.total).toBeCloseTo(4, 5);
+    expect(h.multi).toBe(true);
+  });
+  it('a plain event is not multi', () => {
+    const t = new Store(truck('ht2'));
+    t.apply(flagDown(t.ctx(at('08:00')), { type: 'scheduled', reasonCode: 'PM', system: 'Engine', start: at('08:00'), location: { kind: 'shop_yard' } }));
+    const h = eventHours(buildEvents(t.flags, DEFAULT_FLAG_RULES, now)[0]!, now);
+    expect(h.multi).toBe(false);
+    expect(h.scheduled).toBeCloseTo(4, 5);
+    expect(h.unscheduled).toBe(0);
+  });
+  it('history of the event covers both flags; "before" is only what came earlier than the whole event', () => {
+    const [a, b] = ev[0]!.flags;
+    const items: HistoryItem[] = [
+      { at: at('11:00'), kind: 'note', flagId: b!.id, refId: 'n2' },
+      { at: at('09:00'), kind: 'note', flagId: a!.id, refId: 'n1' },
+      { at: at('07:00'), kind: 'standby', refId: 's0' },
+    ] as HistoryItem[];
+    expect(historyOfEvent(items, ev[0]!.flags, now).map((i) => i.refId)).toEqual(['n2', 'n1']);
+    expect(historyBeforeEvent(items, ev[0]!.flags).map((i) => i.refId)).toEqual(['s0']);
+  });
+});

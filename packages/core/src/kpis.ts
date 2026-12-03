@@ -53,6 +53,21 @@ export interface DowntimeEvent {
   system?: string;
 }
 
+/**
+ * Down hours of one event split by type (Ope, 3 Dec 2026: an event that switched between scheduled and unscheduled is tagged
+ * Multi, and the time of both is kept). `multi` is true when both types have time or both appear in the event.
+ */
+export function eventHours(ev: Pick<DowntimeEvent, 'flags'>, now: Iso): { scheduled: number; unscheduled: number; total: number; multi: boolean } {
+  let scheduled = 0;
+  let unscheduled = 0;
+  for (const f of ev.flags) {
+    const h = flagDownHours(f, { from: f.start, to: f.end ?? now }, now);
+    if (f.type === 'scheduled') scheduled += h;
+    else unscheduled += h;
+  }
+  return { scheduled, unscheduled, total: scheduled + unscheduled, multi: new Set(ev.flags.map((f) => f.type)).size > 1 };
+}
+
 /** Group linked flags with no gap between them into downtime events (R7). */
 export function buildEvents(flags: DownFlag[], rules: FlagRulesConfig, now: Iso): DowntimeEvent[] {
   const counting = countingFlags(flags);

@@ -2,13 +2,13 @@
 // investigation, notes and the unit's history. Screens call core commands only.
 
 import {
-  NOTE_KIND_LABELS, STAGE_LABELS, addNote, assignTechnician, assignable, assignmentHours, clearInvestigation, currentStage, lineName,
-  historyBefore, historyOfStop, markInvestigation, notesFor, parkUnit, returnToService, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
-  type Asset, type DownFlag, type HistoryItem, type LocationInterval, type NoteKind, type RepairDetails,
+  STAGE_LABELS, addNote, assignTechnician, assignable, clearInvestigation, technicianTotals, currentStage, lineName,
+  historyBeforeEvent, historyOfEvent, parkUnit, returnToService, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
+  type Asset, type DownFlag, type HistoryItem, type LocationInterval, type RepairDetails,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagIcon } from '../components/FlagIcon';
-import { fmtHours, hoursSince, locationLabel, siteTime } from '../format';
+import { fmtHours, fromLocalInput, hoursSince, locationLabel, siteTime, toLocalInput } from '../format';
 import { newHref } from '../improve/describe';
 import { useApp } from '../store';
 
@@ -109,40 +109,75 @@ export function RepairDetailsCard({ a, f }: { a: Asset; f: DownFlag }) {
   );
 }
 
-/** People on the unit now, with their time, and who else has worked this stop. */
-export function TechniciansCard({ a, f }: { a: Asset; f: DownFlag }) {
+/**
+ * People on the event, with the hours each has put in. Several people can be on at different times, and the same person can be put on and
+ * taken off again. The time of putting on or taking off can be changed from "now" (Ope, 3 Dec 2026).
+ */
+export function TechniciansCard({ a, f, flags }: { a: Asset; f: DownFlag; flags?: DownFlag[] }) {
   const app = useApp();
-  const mine = app.assignments.filter((x) => x.downFlagId === f.id && x.state !== 'voided');
+  const tz = app.ds.site.timeZone;
+  const evIds = new Set((flags && flags.length ? flags : [f]).map((x) => x.id));
+  const mine = app.assignments.filter((x) => x.downFlagId && evIds.has(x.downFlagId) && x.state !== 'voided');
   const on = mine.filter((x) => x.state === 'open');
-  const before = mine.filter((x) => x.state === 'ended');
+  const totals = technicianTotals(mine, app.now);
   const may = f.state === 'open' && can(app.actor, 'assign_technicians', a.fleet);
   const pickable = assignable(app.users, app.now).filter((p) => !on.some((x) => x.userId === p.id));
   const [who, setWho] = useState('');
+  const [when, setWhen] = useState('');
+  const [offId, setOffId] = useState<string | null>(null);
+  const [offWhen, setOffWhen] = useState('');
   const [err, setErr] = useState<string[] | null>(null);
-  const assign = () => { const r = app.runAssignments(a, (ctx, list) => assignTechnician(ctx, list, who)); if (r.ok) { setWho(''); setErr(null); } else setErr(r.errors); };
-  const off = (id: string) => { const r = app.runAssignments(a, (ctx, list) => unassignTechnician(ctx, list, id)); setErr(r.ok ? null : r.errors); };
+  const assign = () => {
+    const r = app.runAssignments(a, (ctx, list) => assignTechnician(ctx, list, who, when ? fromLocalInput(when, tz) : undefined));
+    if (r.ok) { setWho(''); setWhen(''); setErr(null); } else setErr(r.errors);
+  };
+  const off = (id: string) => {
+    const r = app.runAssignments(a, (ctx, list) => unassignTechnician(ctx, list, id, offWhen ? fromLocalInput(offWhen, tz) : undefined));
+    if (r.ok) { setOffId(null); setOffWhen(''); setErr(null); } else setErr(r.errors);
+  };
   return (
     <section className="card">
       <h3>Technicians</h3>
-      {on.length === 0 ? <p className="small muted">Nobody assigned{f.state === 'open' ? ' yet' : ''}.</p> : (
-        <ul className="us-people">
-          {on.map((x) => (
-            <li key={x.id}>
-              <FlagIcon code="LABOUR" /> <strong>{app.userName(x.userId)}</strong>
-              <span className="muted small"> · on it {fmtHours(assignmentHours(x, app.now))}</span>
-              {may && <button className="linklike small" onClick={() => off(x.id)}>Take off</button>}
-            </li>
-          ))}
-        </ul>
+      {totals.length === 0 ? <p className="small muted">Nobody assigned{f.state === 'open' ? ' yet' : ''}.</p> : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Technician</th><th className="num">Hours</th><th className="num">Stints</th><th>On it</th><th /></tr></thead>
+            <tbody>
+              {totals.map((t) => {
+                const open = on.find((x) => x.userId === t.userId);
+                return (
+                  <tr key={t.userId}>
+                    <td><FlagIcon code="LABOUR" /> <strong>{app.userName(t.userId)}</strong></td>
+                    <td className="num">{fmtHours(t.hours)}</td>
+                    <td className="num">{t.sessions}</td>
+                    <td className="small">{open ? `since ${siteTime(open.start, tz, true)}` : <span className="muted">off</span>}</td>
+                    <td>{may && open && (offId === open.id ? (
+                      <span className="row" style={{ gap: 6 }}>
+                        <input type="datetime-local" value={offWhen} onChange={(e) => setOffWhen(e.target.value)} max={toLocalInput(app.now, tz)} aria-label="Taken off at (blank for now)" />
+                        <button className="btn primary" onClick={() => off(open.id)}>Take off</button>
+                        <button className="linklike small" onClick={() => setOffId(null)}>Cancel</button>
+                      </span>
+                    ) : <button className="linklike small" onClick={() => { setOffId(open.id); setOffWhen(''); }}>Take off</button>)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot><tr><td><strong>Total</strong></td><td className="num"><strong>{fmtHours(totals.reduce((t, x) => t + x.hours, 0))}</strong></td><td /><td /><td /></tr></tfoot>
+          </table>
+        </div>
       )}
-      {before.length > 0 && <p className="small muted">Earlier on this stop: {before.map((x) => `${app.userName(x.userId)} (${fmtHours(assignmentHours(x, app.now))})`).join(', ')}</p>}
       {may && (
-        <div className="row">
-          <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person to assign">
-            <option value="">Choose a person…</option>
-            {pickable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <button className="btn primary" disabled={!who} onClick={assign}>Assign</button>
+        <div className="stack" style={{ marginTop: 8 }}>
+          <div className="row">
+            <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person to assign">
+              <option value="">Choose a person…</option>
+              {pickable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <button className="btn primary" disabled={!who} onClick={assign}>Assign</button>
+          </div>
+          <label className="field small"><span>Started (site time, blank for now)</span>
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} max={toLocalInput(app.now, tz)} />
+          </label>
         </div>
       )}
       {f.state === 'open' && !may && <p className="small muted">Supervisors in this area, reliability engineers and superintendents assign people.</p>}
@@ -151,7 +186,7 @@ export function TechniciansCard({ a, f }: { a: Asset; f: DownFlag }) {
   );
 }
 
-/** Mark the stop for investigation, or clear the mark, with a reason. */
+/** A stop marked for investigation. Marking happens when an RCA is raised (one action, Ope 3 Dec 2026); here it is read, and cleared with a reason. */
 export function InvestigationCard({ a, f }: { a: Asset; f: DownFlag }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
@@ -160,70 +195,23 @@ export function InvestigationCard({ a, f }: { a: Asset; f: DownFlag }) {
   const [reason, setReason] = useState('');
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string[] | null>(null);
-  const go = (clear: boolean) => {
-    const r = app.run(a, (ctx) => (clear ? clearInvestigation(ctx, f, reason) : markInvestigation(ctx, f, reason)));
+  if (!inv) return null;
+  const clear = () => {
+    const r = app.run(a, (ctx) => clearInvestigation(ctx, f, reason));
     if (r.ok) { setReason(''); setOpen(false); setErr(null); } else setErr(r.errors);
   };
   return (
-    <section className={`card${inv ? ' us-inv-on' : ''}`}>
+    <section className="card us-inv-on">
       <h3>Investigation</h3>
-      {inv ? (
-        <p className="small"><strong>Marked for investigation</strong> by {app.userName(inv.by)}, {siteTime(inv.at, tz, true)}: {inv.reason}
-          {can(app.actor, 'run_rcas') && <> · <a href={newHref('rca', { kind: 'flag', unitId: a.id, flagId: f.id })}>Start RCA</a></>}</p>
-      ) : <p className="small muted">Not marked.{f.investigation?.clearedAt ? ` Last mark cleared: ${f.investigation.clearReason}` : ''}</p>}
-      {may && !open && <button className="btn" onClick={() => setOpen(true)}>{inv ? 'Clear the mark' : 'Mark for investigation'}</button>}
+      <p className="small"><strong>Marked for investigation</strong> by {app.userName(inv.by)}, {siteTime(inv.at, tz, true)}: {inv.reason}</p>
+      {may && !open && <button className="btn" onClick={() => setOpen(true)}>Clear the mark</button>}
       {may && open && (
         <div className="stack">
-          <label className="field"><span>{inv ? 'Why it is not needed' : 'Why it needs an investigation'}</span><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>
-          <div className="row"><button className="btn primary" disabled={!reason.trim()} onClick={() => go(!!inv)}>{inv ? 'Clear' : 'Mark'}</button><button className="btn" onClick={() => setOpen(false)}>Cancel</button></div>
+          <label className="field"><span>Why it is not needed</span><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>
+          <div className="row"><button className="btn primary" disabled={!reason.trim()} onClick={clear}>Clear</button><button className="btn" onClick={() => setOpen(false)}>Cancel</button></div>
         </div>
       )}
       <Errors e={err} />
-    </section>
-  );
-}
-
-/** Repair notes and comments: add one, read them newest first, void your own. */
-/** The notes of one stop (technician progress, new findings). Notes belong to the event, not the unit (docs/event-page.md). */
-export function NotesCard({ a, f }: { a: Asset; f: DownFlag }) {
-  const app = useApp();
-  const tz = app.ds.site.timeZone;
-  const list = notesFor(app.notes, a.id).filter((n) => n.downFlagId === f.id);
-  const may = can(app.actor, 'add_notes') && (f.state === 'open' || f.state === 'released');
-  const [kind, setKind] = useState<NoteKind>('repair');
-  const [text, setText] = useState('');
-  const [err, setErr] = useState<string[] | null>(null);
-  const [voiding, setVoiding] = useState<string | null>(null);
-  const [why, setWhy] = useState('');
-  const add = () => { const r = app.runNotes(a, (ctx, notes) => addNote(ctx, notes, { kind, text, flagId: f.id })); if (r.ok) { setText(''); setErr(null); } else setErr(r.errors); };
-  const doVoid = (id: string) => { const r = app.runNotes(a, (ctx, notes) => voidNote(ctx, notes, id, why)); if (r.ok) { setVoiding(null); setWhy(''); setErr(null); } else setErr(r.errors); };
-  return (
-    <section className="card us-notes">
-      <h3>Event notes</h3>
-      {may ? (
-        <div className="stack">
-          <div className="row" role="radiogroup" aria-label="Kind of note">
-            {(['repair', 'comment'] as NoteKind[]).map((k) => <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{NOTE_KIND_LABELS[k]}</button>)}
-          </div>
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={kind === 'repair' ? 'Progress on the work, or a new finding' : 'Anything the next person should know'} aria-label="Note" />
-          <div><button className="btn primary" disabled={!text.trim()} onClick={add}>Add note</button></div>
-        </div>
-      ) : <p className="small muted">Technicians, supervisors, reliability engineers and superintendents add notes.</p>}
-      <Errors e={err} />
-      {list.length === 0 ? <p className="small muted">No notes on this event yet.</p> : (
-        <ul className="us-notelist">
-          {list.map((n) => (
-            <li key={n.id} className={n.voidedAt ? 'us-voided' : ''}>
-              <div className="small muted"><strong className={`us-kind us-kind-${n.kind}`}>{NOTE_KIND_LABELS[n.kind]}</strong> · {n.by === app.actor.userId ? 'You' : app.userName(n.by)} · {siteTime(n.at, tz, true)}</div>
-              <div className="us-text">{n.text}</div>
-              {n.voidedAt && <div className="small muted">Voided: {n.voidReason}</div>}
-              {!n.voidedAt && ((n.by === app.actor.userId && may) || hasRole(app.actor, 'superintendent')) && (voiding === n.id ? (
-                <div className="row"><input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why it is wrong" aria-label="Reason" /><button className="btn" disabled={!why.trim()} onClick={() => doVoid(n.id)}>Void</button><button className="linklike small" onClick={() => setVoiding(null)}>Cancel</button></div>
-              ) : <button className="linklike small" onClick={() => { setVoiding(n.id); setWhy(''); }}>Void</button>)}
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
@@ -237,19 +225,26 @@ function placeOf(l: LocationInterval | undefined, lines: { id: string }[]): stri
   return l.functionalLocation ?? 'in place';
 }
 
-/**
- * The history of one event, newest first: its own steps, then (below) up to 250 earlier items of the unit from before the event.
- * History belongs to the event page (docs/event-page.md), not the unit page.
- */
-export function HistoryCard({ a, f }: { a: Asset; f: DownFlag }) {
+/** One tab for the event: write a note (progress, a finding, anything the next person should know) and read the whole history. Notes belong to the event (docs/event-page.md). */
+export function HistoryCard({ a, f, flags }: { a: Asset; f: DownFlag; flags?: DownFlag[] }) {
+  const span = flags && flags.length ? flags : [f];
   const app = useApp();
   const tz = app.ds.site.timeZone;
+  const may = can(app.actor, 'add_notes') && (f.state === 'open' || f.state === 'released');
+  const [text, setText] = useState('');
+  const [err, setErr] = useState<string[] | null>(null);
+  const [voiding, setVoiding] = useState<string | null>(null);
+  const [why, setWhy] = useState('');
+  // One kind of note (Ope, 3 Dec 2026: no reason for repair note and comment to be separate). Old comments still read as notes.
+  const add = () => { const r = app.runNotes(a, (ctx, notes) => addNote(ctx, notes, { kind: 'repair', text, flagId: f.id })); if (r.ok) { setText(''); setErr(null); } else setErr(r.errors); };
+  const doVoid = (id: string) => { const r = app.runNotes(a, (ctx, notes) => voidNote(ctx, notes, id, why)); if (r.ok) { setVoiding(null); setWhy(''); setErr(null); } else setErr(r.errors); };
+  const noteBy = (id: string) => app.notes.find((n) => n.id === id)?.by;
   const [all, setAll] = useState(false);
   const allItems = useMemo(() => unitHistory({
     unitId: a.id, flags: app.flags, standby: app.standby, waits: app.waits, assignments: app.assignments, notes: app.notes, lifecycle: app.ds.lifecycle, actions: app.actions, rcas: app.rcas, now: app.now,
   }), [a.id, app.flags, app.standby, app.waits, app.assignments, app.notes, app.ds.lifecycle, app.actions, app.rcas, app.now]);
-  const items = historyOfStop(allItems, f, app.now);
-  const before = historyBefore(allItems, f);
+  const items = historyOfEvent(allItems, span, app.now);
+  const before = historyBeforeEvent(allItems, span);
   const [allBefore, setAllBefore] = useState(false);
   const [only, setOnly] = useState<'all' | 'stops' | 'notes' | 'standby'>('all');
   const group = (k: HistoryItem['kind']) => (k === 'note' ? 'notes' : k === 'standby' || k === 'standby_end' || k === 'parked' || k === 'parked_end' ? 'standby' : 'stops');
@@ -281,7 +276,7 @@ export function HistoryCard({ a, f }: { a: Asset; f: DownFlag }) {
       case 'unassign': return { icon: 'LABOUR', text: `${app.userName(h.code ?? '')} off the unit (${fmtHours(h.hours)})`, tone: 'muted' };
       case 'action': return { icon: 'TOOLS', text: `Action raised: ${h.text}`, tone: 'info' };
       case 'rca': return { icon: 'alert', text: `RCA started: ${h.text}`, tone: 'warn' };
-      case 'note': return { icon: h.code === 'repair' ? 'TOOLS' : 'OTHER', text: `${NOTE_KIND_LABELS[h.code as NoteKind] ?? 'Note'}: ${h.text}`, tone: 'note' };
+      case 'note': return { icon: 'TOOLS', text: `Note: ${h.text}`, tone: 'note' };
       default: return { icon: 'OTHER', text: h.kind, tone: 'info' };
     }
   };
@@ -293,7 +288,11 @@ export function HistoryCard({ a, f }: { a: Asset; f: DownFlag }) {
           <li key={`${h.refId}-${h.kind}-${i}`} className={`uh-${x.tone}${h.voided ? ' us-voided' : ''}`}>
             <span className="uh-time small muted">{siteTime(h.at, tz, true)}</span>
             <span className="uh-icon"><FlagIcon code={x.icon} size={14} /></span>
-            <span className="uh-text">{x.text}{h.by && <span className="muted small"> · {who(h.by)}</span>}</span>
+            <span className="uh-text">{x.text}{h.by && <span className="muted small"> · {who(h.by)}</span>}
+              {h.kind === 'note' && !h.voided && ((noteBy(h.refId) === app.actor.userId && may) || hasRole(app.actor, 'superintendent')) && (voiding === h.refId ? (
+                <span className="row"><input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why it is wrong" aria-label="Reason" /><button className="btn" disabled={!why.trim()} onClick={() => doVoid(h.refId)}>Void</button><button className="linklike small" onClick={() => setVoiding(null)}>Cancel</button></span>
+              ) : <button className="linklike small" style={{ marginLeft: 8 }} onClick={() => { setVoiding(h.refId); setWhy(''); }}>Void</button>)}
+            </span>
           </li>
         );
       })}
@@ -301,7 +300,14 @@ export function HistoryCard({ a, f }: { a: Asset; f: DownFlag }) {
   );
   return (
     <section className="card">
-      <h3>Event history</h3>
+      <h3>Notes and history</h3>
+      {may ? (
+        <div className="stack us-notes" style={{ marginBottom: 12 }}>
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Progress on the work, a new finding, or anything the next person should know" aria-label="Note" />
+          <div><button className="btn primary" disabled={!text.trim()} onClick={add}>Add note</button></div>
+        </div>
+      ) : <p className="small muted">Technicians, supervisors, reliability engineers and superintendents add notes.</p>}
+      <Errors e={err} />
       <div className="chips" role="radiogroup" aria-label="Show" style={{ marginBottom: 8 }}>
         {([['all', 'All'], ['stops', 'Stops and repairs'], ['notes', 'Notes'], ['standby', 'Standby and parked']] as const).map(([k, l]) => (
           <button key={k} type="button" className="chip" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>

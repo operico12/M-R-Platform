@@ -128,3 +128,23 @@ export function historyBefore(items: HistoryItem[], flag: Pick<DownFlag, 'id' | 
   const own = new Set(historyOfStop(items, flag, flag.end ?? new Date(8.64e15).toISOString()));
   return items.filter((i) => ms(i.at) < ms(flag.start) && !own.has(i) && i.flagId !== flag.id && !i.flagIds?.includes(flag.id)).slice(0, limit);
 }
+
+type Span = Pick<DownFlag, 'id' | 'start' | 'end'>;
+
+/** An event can be several linked flags (a type switch). Its history is the union of each flag's, in the order of `items`. */
+export function historyOfEvent(items: HistoryItem[], flags: Span[], now: Iso = new Date().toISOString()): HistoryItem[] {
+  const keep = new Set<HistoryItem>();
+  for (const f of flags) for (const i of historyOfStop(items, f, now)) keep.add(i);
+  return items.filter((i) => keep.has(i));
+}
+
+/** Older than the whole event and not part of it, newest first, up to `limit`. */
+export function historyBeforeEvent(items: HistoryItem[], flags: Span[], limit = HISTORY_BEFORE_LIMIT): HistoryItem[] {
+  if (!flags.length) return [];
+  const start = Math.min(...flags.map((f) => ms(f.start)));
+  const end = flags.some((f) => !f.end) ? new Date(8.64e15).toISOString() : new Date(Math.max(...flags.map((f) => ms(f.end!)))).toISOString();
+  const own = historyOfEvent(items, flags, end);
+  const ownSet = new Set(own);
+  const ids = new Set(flags.map((f) => f.id));
+  return items.filter((i) => ms(i.at) < start && !ownSet.has(i) && !(i.flagId && ids.has(i.flagId)) && !i.flagIds?.some((x) => ids.has(x))).slice(0, limit);
+}

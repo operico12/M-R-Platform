@@ -34,3 +34,12 @@ press Enter on it) to open that event. The new-RCA link can still carry several 
 
 - Pictures on notes (drag and drop, attach image) as in the reference screenshot.
 - Separate tabs for weld shop notes and historical notes.
+
+## Changes of 3 Dec 2026 (Ope)
+
+- **One tab, one kind of note.** Event notes and event history are one card, **Notes and history**: the note box on top, then the history (notes are rows in it, with Void for your own note or any note for a superintendent). Repair note and comment are one: a note is a note. New notes are stored as `repair`; old comments read as notes.
+- **Raise RCA is also marking for investigation.** One action: the **Raise RCA** button on the event marks the stop for investigation (reason "RCA raised", needs `mark_investigation`) and opens the RCA form. The **Investigation** card only shows when a stop is marked, with **Clear the mark** and a reason.
+- **Multi events.** A type switch (scheduled to unscheduled or back) keeps one event made of linked flags. The Events table has one row per event; when both types appear it is tagged **◆ Multi** and shows the time of both (`eventHours` in `kpis.ts`: scheduled h, unscheduled h, total). The event page covers the whole event: both times in the header, the stages and places of every flag, the history of every flag (`historyOfEvent`, `historyBeforeEvent`). KPIs are unchanged: each flag's hours already count under its own type.
+- **Events table paging.** 10, 25, 50 or 100 rows per page.
+- **Technicians.** Several people can be on an event at different times, and the same person can be put on and taken off again. The card is a table: hours per person over all their stints, stints, and since when. **Started** and **Take off** accept a time (site time, blank for now): not before the stop began, not in the future. Needs SQL `20261203000001_assignment_times.sql` (the database used to stamp "now" on every assignment). `technicianTotals` in `unit-notes.ts`.
+- **Add flag** on the event page (open event only) opens the waiting flags for this event; **Add flag** on the unit page applies to the unit's open event.
