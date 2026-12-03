@@ -1,6 +1,6 @@
 // Unit list and unit page (plan 4.2, Figure 3).
 
-import { buildEvents, can, computeKpis, flagDownHours, openWorkOrders, stageHours, timeToFirstWrench, workOrdersForFlag, type Asset } from '@mr/core';
+import { buildEvents, can, canPropose, computeKpis, returnToService, flagDownHours, openWorkOrders, stageHours, timeToFirstWrench, workOrdersForFlag, type Asset } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { FlagSheet } from '../components/FlagSheet';
 import { STATUS_WORD, fmtHours, fmtNum, fmtPct, hoursSince, siteTime, unitStatus } from '../format';
@@ -55,7 +55,8 @@ export function UnitPage({ id }: { id: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const a = app.ds.assets.find((x) => x.id === id);
-  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'stage' | 'more' } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{ asset: Asset; initial?: 'down' | 'flag' | 'release' | 'stage' | 'flags' | 'more' } | null>(null);
   // Stops marked in the Down flags table, to raise one RCA over them.
   const [marked, setMarked] = useState<string[]>([]);
   if (!a) return <p>Unit not found.</p>;
@@ -90,11 +91,23 @@ export function UnitPage({ id }: { id: string }) {
         <span className="muted">{a.model} · {a.fleet} · serial {a.serial} · {a.externalAssetId}</span>
         <span className={`status ${s.status === 'parked' ? 'stale' : s.status}`}>{STATUS_WORD[s.status]}</span>
         {since && <span className="small muted">{s.flag ? '↓ down' : '↑ up'} {fmtHours(hoursSince(since, app.now))}</span>}
-        {/* Ope, 3 Dec 2026: Flag down opens the mark-down form itself; Add flag applies to the latest event (stage and waits on a stop, standby and park when up). */}
-        <button className="btn primary" onClick={() => setSheet({ asset: a, initial: s.flag ? 'more' : 'down' })}>{s.flag ? 'Update flag' : app.actor.role === 'technician' ? 'Propose down' : 'Flag down'}</button>
-        <button className="btn" onClick={() => setSheet({ asset: a, initial: s.flag ? 'stage' : 'flag' })}>Add flag</button>
+        {/* Ope, 3 Dec 2026: every action lives here, not on the board. Up: Flag down, Add flag. Down: Release, Add flag, More. Parked: Return to service too. */}
+        {!s.flag && (can(app.actor, 'set_clear_flag', a.fleet) || canPropose(app.actor, 'set_clear_flag', a.fleet)) && (
+          <button className="btn primary" onClick={() => setSheet({ asset: a, initial: 'down' })}>{can(app.actor, 'set_clear_flag', a.fleet) ? 'Flag down' : 'Propose down'}</button>
+        )}
+        {s.flag?.state === 'open' && can(app.actor, 'set_clear_flag', a.fleet) && (
+          <button className="btn primary" onClick={() => setSheet({ asset: a, initial: 'release' })}>Release</button>
+        )}
+        {(s.flag ? can(app.actor, 'set_waits', a.fleet) : can(app.actor, 'set_standby', a.fleet) || can(app.actor, 'set_lifecycle', a.fleet)) && (
+          <button className="btn" onClick={() => setSheet({ asset: a, initial: s.flag ? 'flags' : 'flag' })}>Add flag</button>
+        )}
+        {s.flag && <button className="btn" onClick={() => setSheet({ asset: a, initial: 'more' })}>More</button>}
+        {!s.flag && s.status === 'parked' && can(app.actor, 'set_lifecycle', a.fleet) && (
+          <button className="btn" onClick={() => { const r = app.runLifecycle(a, (c) => returnToService(c, {})); setActionError(r.ok ? null : (r.errors ?? ['That could not be done.']).join(' ')); }}>Return to service</button>
+        )}
         {can(app.actor, 'create_actions') && <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={newHref('actions', { kind: 'unit', unitId: a.id })}>Raise action</a>}
       </div>
+      {actionError && <div className="errors" role="alert">{actionError}</div>}
       {(() => {
         const mine = app.actions.filter((x) => x.source.unitId === a.id && (x.status === 'open' || x.status === 'in_progress'));
         const rcas = app.rcas.filter((x) => x.source.unitId === a.id && x.status === 'open');
