@@ -1,0 +1,43 @@
+# Analysis views: trends, levels, heatmap, failure modes, top 10
+
+Code: `packages/core/src/analysis-views.ts`. Screens: `apps/web/src/screens/Analysis.tsx`, `apps/web/src/components/ReliabilityViews.tsx`.
+Every view uses the same filtered analysis as the Pareto (`analyse`), so numbers add up across views.
+
+## Levels (System › Major component › Component)
+
+- One tree for the Jack-knife and the Pareto. Level 1 is the system (`release.system`, else the flag's system, else reason code),
+  level 2 the major component (`release.majorComponent`, else "Not recorded"), level 3 the component (`release.component`, else "Not recorded").
+- A node's events are the distinct downtime events with at least one matching flag under it. Hours are the matching flags' down hours inside the period.
+  A multi-part event can therefore count once under two systems; the root counts it once.
+- Selecting a node shows its children on the chart. "All systems" shows the systems.
+- Min downtime (h) hides nodes below that many hours. Hiding a node (× or right-click) removes it from the chart and from the limits; the choice is only a view setting, nothing is stored or deleted.
+- Jack-knife keeps KPI-024 (events against mean h per event, same limits). The four zones are named as quadrants:
+  acute and chronic = Critical bad actor, chronic = Repetitive issue, acute = Severe rare issue, within = Lower priority.
+
+## Trends (KPI-053)
+
+- MTBF trend and MTTR trend over a rolling 8-day window (default), stepped one day. Each point is the KPI (KPI-005 / KPI-006 definitions) for the window ending that day, for the unit and date filters.
+- Baseline = the first 40% of points (at least 5). Control limits = baseline mean ± 2 standard deviations (sample), lower limit not below 0.
+- A shift is flagged at the third of 3 consecutive points outside the limits on the same side. Points with no value (no operating hours, no repairs) are skipped and break a run.
+- Fewer than 6 points with a value: "Not enough history in this filter" (no chart).
+
+## Heatmap (KPI-054)
+
+- Rows are units, columns are systems, cells are matching down hours (or event count) in the period.
+- Units are ranked by total matching downtime. Colour uses one fleet-wide scale (0 to the largest cell), so a low-hour unit never looks as bad as a high-hour one.
+- Clicking a cell filters the page to that unit and system.
+
+## Failure modes (KPI-055)
+
+- Frequency (events) and downtime impact (hours) by failure mode (the first mode on the flag, "Not recorded" when none), a weekly trend of the top 5 modes by events, and a summary table.
+
+## Top 10 units (KPI-056)
+
+Four lists over the matching events: down hours, failures (events that count as failures), availability loss (matching down h ÷ calendar h of the period for that unit), and slowest repairs
+(mean down h per failure event, units with at least one failure). Ties break by unit number.
+
+Also: lowest MTBF per unit (operating h of that unit in the period ÷ its failures, units with at least one failure, lowest first).
+
+## Components by repeat failure (KPI-056)
+
+Failure events per component (`release.component`, "Not recorded" when none) with their down hours, most failures first. Severity: High = 3 or more failures, Med = 2, Low = 1.

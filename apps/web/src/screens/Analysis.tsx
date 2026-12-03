@@ -160,7 +160,7 @@ export function Analysis({ query }: { query: string }) {
         </section>
       </div>
 
-      <ReliabilityViews a={a} onUnit={(id) => setFilter({ ...filter, units: [id] })} onSystem={(sys) => setFilter({ ...filter, systems: [sys], systemsExclude: false })} />
+      <ReliabilityViews a={a} onUnit={(id) => setFilter({ ...filter, units: [id] })} onSystem={(sys) => setFilter({ ...filter, systems: [sys], systemsExclude: false })} onCell={(id, sys) => setFilter({ ...filter, units: [id], systems: [sys], systemsExclude: false })} />
 
       <section>
         <div className="row" style={{ justifyContent: 'space-between' }}>

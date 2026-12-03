@@ -31,6 +31,10 @@ flag intervals and SMU readings; nothing is typed in. Fleet figures are ratios o
 | KPI-050 | Performance efficiency | actual production rate ÷ best production rate × 100 | Rates in units per hour (t/h for haul trucks and plant). Best rate is a setting per model or equipment, never a typed result. Empty when the best rate is 0 or missing. Production is not captured yet (no tonnage feed in phase 1a), so the function exists and the screens do not show it. Code: `performanceEfficiency`. |
 | KPI-051 | Quality rate | (units produced − defective units) ÷ units produced × 100 | Same data gap as KPI-050. Empty when nothing was produced or defective exceeds produced. Code: `qualityRate`. |
 | KPI-052 | Overall equipment effectiveness (OEE) | availability (KPI-049) × performance efficiency (KPI-050) × quality rate (KPI-051) | Empty unless all three exist. Code: `oee`. |
+| KPI-053 | Rolling MTBF and MTTR trend (phase 2) | KPI-005 and KPI-006 for each rolling 8-day window, stepped daily | Control limits = baseline mean ± 2 sd (baseline = first 40% of points, min 5). Shift = 3 consecutive points outside the limits on one side. See docs/analysis-views.md. |
+| KPI-054 | Downtime heatmap (phase 2) | Matching down h (or events) per unit and system, one fleet-wide colour scale | Units ranked by total. |
+| KPI-055 | Failure mode summary (phase 2) | Events and down h per failure mode, weekly events for the top 5 | First mode on the flag. |
+| KPI-056 | Top 10 units (phase 2) | Down h; failures; availability loss = down h ÷ calendar h; mean down h per failure; lowest MTBF per unit (unit operating h ÷ unit failures); components by failure count (High ≥ 3, Med 2, Low 1) | Matching events only. |
 
 ## Work and PM, tier 2 (phase 2, plan 3.3 tier 2 table)
 

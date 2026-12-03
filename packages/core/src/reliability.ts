@@ -15,10 +15,10 @@ import type { DownFlag } from './types.js';
 export type JackKnifeZone = 'acute_chronic' | 'chronic' | 'acute' | 'within';
 
 export const ZONE_LABELS: Record<JackKnifeZone, string> = {
-  acute_chronic: 'Acute and chronic',
-  chronic: 'Chronic (frequent)',
-  acute: 'Acute (long repairs)',
-  within: 'Within limits',
+  acute_chronic: 'Critical bad actor',
+  chronic: 'Repetitive issue',
+  acute: 'Severe rare issue',
+  within: 'Lower priority',
 };
 
 export interface JackKnifePoint {
