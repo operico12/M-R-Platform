@@ -49,6 +49,20 @@ Failure events per component (`release.component`, "Not recorded" when none) wit
 - KPI tiles always show; MTBF carries its unit.
 - Three sections: Summary (horizontal top-10 Pareto with share, where the time goes, by week), Reliability (trends, levels, heatmap, failure modes, top 10, bad actors, repeats, coding), Events (search, 25 a page, click a row to open the event, CSV of all).
 
+## Fewer, clearer charts (4 Dec 2026)
+
+Ope: not many charts, charts that communicate. Three views were repeats and are gone from the Chart list (their numbers are
+unchanged and still in the views that stay):
+
+| Removed | Why | Where it lives now |
+|---|---|---|
+| Pareto levels | The same System > Major component > Component tree as the Jack-knife; the summary already has the Pareto | Jack-knife table (Down, Share) and the Summary Pareto |
+| Jack-knife by unit or mode | The same chart as the Jack-knife with a Group by list | Jack-knife (system, major component, component), Top 10 (units), Failure modes (modes) |
+| Bad actors | The Top 10 down-hours list with a repeat count | Top 10 units and Repeat failures |
+
+Seven views stay: Trends, Jack-knife, Heatmap, Failure modes, Top 10, Repeat failures, Coding quality.
+In the Jack-knife table the Quadrant column starts with the same coloured dot as the chart legend, and the legend has room above the dashed-line label.
+
 ## All charts at a glance (4 Dec 2026)
 
 Ope asked to see all the reliability charts at once. On the Reliability tab the Chart list sits right after the date range

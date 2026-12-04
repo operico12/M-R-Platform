@@ -1,32 +1,26 @@
-// Reliability views on the downtime analysis page (phase 2): jack-knife
-// chart, bad actors, repeat failures and failure coding quality. Same filter
+// Reliability views on the downtime analysis page (phase 2): trends, jack-knife
+// levels, heatmap, failure modes, top 10, repeat failures and failure coding quality. Same filter
 // as the Pareto above them, so the numbers add up.
 
 import {
-  CODING_CHECK_LABELS, ZONE_LABELS, badActors, buildEvents, codingQuality, failuresOnly, flagSystem, jackKnife, paretoOf, repeatFailures,
-  type CodingCheck, type FilteredAnalysis, type JackKnifeZone, type ParetoKey,
+  CODING_CHECK_LABELS, buildEvents, codingQuality, flagSystem, repeatFailures,
+  type CodingCheck, type FilteredAnalysis,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
-import { CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { fmtHours, fmtPct, siteTime } from '../format';
 import { HeatmapView, LevelsView, ModesView, TopTen, TrendsView } from './AnalysisViews';
 import { useApp } from '../store';
 
-export type View = 'all' | 'trends' | 'jack' | 'jackother' | 'pareto' | 'heat' | 'modes' | 'top' | 'actors' | 'repeats' | 'coding';
-export const VIEWS: Array<[View, string]> = [['all', 'All charts at a glance'], ['trends', 'Trends'], ['jack', 'Jack-knife'], ['pareto', 'Pareto levels'], ['heat', 'Heatmap'], ['modes', 'Failure modes'], ['top', 'Top 10'], ['actors', 'Bad actors'], ['repeats', 'Repeat failures'], ['coding', 'Coding quality'], ['jackother', 'Jack-knife by unit or mode']];
-const ZONE_COLOR: Record<JackKnifeZone, string> = { acute_chronic: 'var(--down)', chronic: 'var(--sched)', acute: 'var(--brand)', within: 'var(--stale)' };
-const GROUPS: Array<[ParetoKey, string]> = [['system', 'System'], ['component', 'Component'], ['failure_mode', 'Failure mode'], ['unit', 'Unit']];
+export type View = 'all' | 'trends' | 'jack' | 'heat' | 'modes' | 'top' | 'repeats' | 'coding';
+export const VIEWS: Array<[View, string]> = [['all', 'All charts at a glance'], ['trends', 'Trends'], ['jack', 'Jack-knife'], ['heat', 'Heatmap'], ['modes', 'Failure modes'], ['top', 'Top 10'], ['repeats', 'Repeat failures'], ['coding', 'Coding quality']];
 
 export function ReliabilityViews({ a, view, onView, onUnit, onSystem, onCell }: { a: FilteredAnalysis; view: View; onView: (v: View) => void; onUnit: (id: string) => void; onSystem: (s: string) => void; onCell: (unitId: string, system: string) => void }) {
   const render = (v: View) => (
     v === 'trends' ? <TrendsView a={a} />
     : v === 'jack' ? <LevelsView a={a} mode="jack" />
-    : v === 'pareto' ? <LevelsView a={a} mode="pareto" />
     : v === 'heat' ? <HeatmapView a={a} onCell={onCell} />
     : v === 'modes' ? <ModesView a={a} />
     : v === 'top' ? <TopTen a={a} />
-    : v === 'jackother' ? <JackKnife a={a} onSystem={onSystem} />
-    : v === 'actors' ? <Actors a={a} onUnit={onUnit} />
     : v === 'repeats' ? <Repeats a={a} />
     : v === 'coding' ? <Coding a={a} /> : null
   );
@@ -60,89 +54,6 @@ function useRepeats(a: FilteredAnalysis, days: number) {
   const app = useApp();
   const history = useMemo(() => buildEvents(app.flags, app.rules, app.now), [app.flags, app.rules, app.now]);
   return useMemo(() => repeatFailures(a, history, days), [a, history, days]);
-}
-
-function JackKnife({ a, onSystem }: { a: FilteredAnalysis; onSystem: (s: string) => void }) {
-  const app = useApp();
-  const [by, setBy] = useState<ParetoKey>('system');
-  const unitName = (id: string) => app.ds.assets.find((x) => x.id === id)?.unitNumber ?? id;
-  const j = useMemo(() => jackKnife(paretoOf(failuresOnly(a), by, unitName)), [a, by]);
-  const zones = (Object.keys(ZONE_LABELS) as JackKnifeZone[]).filter((z) => j.points.some((p) => p.zone === z));
-  if (!j.points.length) return <p className="muted">No downtime in this slice.</p>;
-  const maxE = Math.max(...j.points.map((p) => p.events));
-  const maxM = Math.max(...j.points.map((p) => p.mean));
-  const minM = Math.min(...j.points.map((p) => p.mean));
-  const xMax = Math.max(maxE * 1.5, j.eventLimit * 2);
-  const xTicks = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter((t) => t <= xMax);
-  return (
-    <>
-      <div className="row" style={{ marginTop: 8 }}>
-        <label className="small">Group by <select value={by} onChange={(e) => setBy(e.target.value as ParetoKey)}>{GROUPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      </div>
-      <div style={{ height: 360 }}>
-        <ResponsiveContainer>
-          <ScatterChart margin={{ top: 16, right: 24, bottom: 24, left: 0 }}>
-            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-            <XAxis type="number" dataKey="events" name="Events" scale="log" domain={[0.8, xMax]} ticks={xTicks} allowDataOverflow tick={{ fontSize: 12, fill: 'var(--text-2)' }}
-              label={{ value: 'Events (log)', position: 'insideBottom', offset: -12, fill: 'var(--text-2)', fontSize: 12 }} />
-            <YAxis type="number" dataKey="mean" name="Mean down h" scale="log" domain={[Math.max(0.05, minM / 1.5), Math.max(maxM * 1.5, j.meanLimit * 2)]} allowDataOverflow
-              tickFormatter={(v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(1))} tick={{ fontSize: 12, fill: 'var(--text-2)' }}
-              label={{ value: 'Mean h per event (log)', angle: -90, position: 'insideLeft', offset: 12, fill: 'var(--text-2)', fontSize: 12 }} />
-            <ReferenceLine x={j.eventLimit} stroke="var(--text-2)" strokeDasharray="4 3" />
-            <ReferenceLine y={j.meanLimit} stroke="var(--text-2)" strokeDasharray="4 3" />
-            <Tooltip formatter={(v: number, name: string) => [name === 'Events' ? v : fmtHours(v), name]} labelFormatter={() => ''} />
-            {zones.map((z) => (
-              <Scatter key={z} name={ZONE_LABELS[z]} data={j.points.filter((p) => p.zone === z)} fill={ZONE_COLOR[z]} cursor={by === 'system' ? 'pointer' : undefined}
-                onClick={(d: { key?: string }) => by === 'system' && d.key && onSystem(d.key)}>
-                <LabelList dataKey="key" position="right" style={{ fontSize: 11, fill: 'var(--text)' }} />
-              </Scatter>
-            ))}
-          </ScatterChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="row small" style={{ flexWrap: 'wrap', gap: 12 }}>{zones.map((z) => <span key={z}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: ZONE_COLOR[z], marginRight: 4 }} />{ZONE_LABELS[z]}</span>)}</div>
-      <p className="small muted">Failures only; planned work such as PMs is left out. Dashed lines: {j.eventLimit.toFixed(1)} events (total events ÷ groups) and {fmtHours(j.meanLimit)} per event (total hours ÷ total events). Top right needs both fewer events and shorter repairs; top left is long repairs; bottom right is frequent stops. KPI-024.{by === 'system' ? ' Click a point to filter to it.' : ''}</p>
-      <div className="table-wrap">
-        <table className="small">
-          <thead><tr><th>{GROUPS.find(([k]) => k === by)?.[1]}</th><th className="num">Events</th><th className="num">Mean</th><th className="num">Down</th><th>Zone</th></tr></thead>
-          <tbody>{j.points.slice(0, 12).map((p) => <tr key={p.key}><td>{p.key}</td><td className="num">{p.events}</td><td className="num">{fmtHours(p.mean)}</td><td className="num">{fmtHours(p.hours)}</td><td>{ZONE_LABELS[p.zone]}</td></tr>)}</tbody>
-        </table>
-      </div>
-    </>
-  );
-}
-
-function Actors({ a, onUnit }: { a: FilteredAnalysis; onUnit: (id: string) => void }) {
-  const app = useApp();
-  const r = useRepeats(a, 30);
-  const rows = useMemo(() => badActors(a, r.repeats, 10), [a, r]);
-  const unit = (id: string) => app.ds.assets.find((x) => x.id === id)?.unitNumber ?? id;
-  const total = a.downHours;
-  return (
-    <>
-      <div className="table-wrap" style={{ marginTop: 8 }}>
-        <table>
-          <thead><tr><th>#</th><th>Unit</th><th className="num">Down</th><th className="num">Share</th><th className="num">Events</th><th className="num">Failures</th><th className="num">Repeats (30 d)</th><th>Top system</th><th /></tr></thead>
-          <tbody>
-            {rows.map((x, i) => (
-              <tr key={x.unitId}>
-                <td>{i + 1}</td>
-                <td><a href={`#/unit/${x.unitId}`}>{unit(x.unitId)}</a></td>
-                <td className="num">{fmtHours(x.hours)}</td>
-                <td className="num">{fmtPct(total ? x.hours / total : null, 0)}</td>
-                <td className="num">{x.events}</td>
-                <td className="num">{x.failures}</td>
-                <td className="num">{x.repeats || ''}</td>
-                <td>{x.topSystem} <span className="muted small">{fmtHours(x.topSystemHours)}</span></td>
-                <td><button className="btn" style={{ minHeight: 32 }} onClick={() => onUnit(x.unitId)}>Filter</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="small muted">Top 10 units by matching down hours (KPI-027). Raise an action or start an RCA from the unit page.</p>
-    </>
-  );
 }
 
 function Repeats({ a }: { a: FilteredAnalysis }) {
