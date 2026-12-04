@@ -167,7 +167,6 @@ function EventsHistory() {
   const [model, setModel] = useKept('ev_model', () => '');
   const [kind, setKind] = useKept<'' | HistoryEventKind>('ev_kind', () => '');
   const [state, setState] = useKept<'' | 'open' | 'released'>('ev_state', () => '');
-  const [onlyFailures, setOnlyFailures] = useKept('ev_onlyFailures', () => false);
   const [sort, setSort] = useKept<{ key: EventSortKey; dir: SortDir }>('ev_sort', () => ({ key: 'start', dir: 'desc' }));
   const [perPage, setPerPage] = useKept<number>('ev_perPage', () => 25);
   const [page, setPage] = useState(1);
@@ -181,9 +180,9 @@ function EventsHistory() {
   const fleets = useMemo(() => [...new Set(all.map((r) => r.fleet))].sort(), [all]);
   const models = useMemo(() => [...new Set(all.filter((r) => !fleet || r.fleet === fleet).map((r) => r.model))].sort(), [all, fleet]);
   const shown = useMemo(() => {
-    const f = all.filter((r) => (!fleet || r.fleet === fleet) && (!model || r.model === model) && (!kind || r.kind === kind) && (!state || r.state === state) && (!onlyFailures || r.isFailure));
+    const f = all.filter((r) => (!fleet || r.fleet === fleet) && (!model || r.model === model) && (!kind || r.kind === kind) && (!state || r.state === state));
     return sortEventRows(searchEventRows(f, text), sort.key, sort.dir);
-  }, [all, fleet, model, kind, state, onlyFailures, text, sort]);
+  }, [all, fleet, model, kind, state, text, sort]);
   const pg = pageOf(shown, page, perPage);
   const totalDown = shown.filter((r) => r.counted).reduce((t, r) => t + r.downH, 0);
   const reset = () => setPage(1);
@@ -224,7 +223,6 @@ function EventsHistory() {
         <div className="chips" aria-label="State">
           {chip('Any state', state === '', () => setState(''))}{chip('Still down', state === 'open', () => setState('open'))}{chip('Released', state === 'released', () => setState('released'))}
         </div>
-        <label className="small"><input type="checkbox" checked={onlyFailures} onChange={(e) => { setOnlyFailures(e.target.checked); reset(); }} /> Failures only</label>
         <label className="small"><input type="checkbox" checked={voided} onChange={(e) => { setVoided(e.target.checked); reset(); }} /> Include voided and proposed</label>
       </div>
       <p className="small muted" style={{ margin: 0 }}>{shown.length} events · {fmtHours(totalDown)} down · click a row to open the event</p>
