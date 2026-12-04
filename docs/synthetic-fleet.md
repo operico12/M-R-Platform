@@ -28,3 +28,37 @@ events each day, so the demo looks like a real mine.
 - The demo history is generated again on every load, ending at the current time, so each day shows new days of events.
   The database seed is a one-off; to add days to a live database run the seed again with a later `--end`, or use the
   imports.
+
+## A live demo that keeps moving (Supabase)
+
+Asked for by Ope on 4 Dec 2026: many units and events, updating steadily like a real operation.
+
+The demo site's history and its day-to-day updates are made **inside the database** by one simulator
+(migration `20261205000001_demo_sim.sql`), so the seed is small (about 170 KB for 110 units, against 16 MB with
+every flag written out) and the data never stops.
+
+- `demo_simulate(site, from, to, step)` backfills history. `demo_tick()` carries on from the last tick to now.
+  Both run only for a site whose name contains "(synthetic)", and only for the database owner (the SQL editor or
+  pg_cron), never for an app user. State is in `demo_sim_state`.
+- Each step: open flags move through stages and places (waiting for crew, repair in the field or tow to the shop yard,
+  wait for a bay that fits and is free and not closed, repair, waiting parts, ready for release, release with coded
+  component, mode and cause); units that are up fail at their model's rate scaled by the day (quiet and busy days);
+  PMs fall due by model interval and take a PM bay, or a general one; SMU readings are added at each shift change.
+- A bay never holds more than its capacity. Written rows follow the flag tables' own constraints (one open flag per
+  unit, one open stage and place per open flag).
+- It is a simplified model of the A7 flow (stages, places, bays), not the app's own commands; the simulator writes no audit entries of its own, the
+  tables' audit triggers do.
+
+### Loading it
+
+1. `supabase/reset-demo.sql` clears the synthetic site (real sites are never touched; people, settings, codes and
+   the audit log stay). Skip it for a new, empty project.
+2. `pnpm seed:sql --admin you@example.com --units 110 --days 120 --realistic --lean > seed.sql`, paste into the SQL
+   editor. It loads units, bays and places, then runs 24 `demo_simulate` lines for the history (a few seconds each;
+   run a few at a time if the editor times out), then schedules `demo-tick` every 5 minutes when pg_cron is enabled
+   (Database, Extensions, pg_cron). Without pg_cron, run `select demo_tick();` yourself, or enable it later and run the
+   `cron.schedule` line printed by the seed.
+3. `supabase/check-migrations.sql` row 38 shows the migration is in.
+
+Phase 3 data (components, oil, work orders) is not part of the lean seed; the full seed without `--lean` still has them
+but is large and does not move.

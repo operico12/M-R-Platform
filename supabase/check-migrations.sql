@@ -75,4 +75,6 @@ union all
 select 36 as n, '20261203000001_assignment_times.sql' as migration, exists(select 1 from pg_proc where proname='flag_assignment_guard' and prosrc like '%coalesce(new.starts_at, now())%') as applied, 'assignment guard keeps the chosen start' as marker
 union all
 select 37, '20261204000001_places.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='app_save_places'), 'function app_save_places'
+union all
+select 38, '20261205000001_demo_sim.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_tick'), 'function demo_tick'
 order by 1;
