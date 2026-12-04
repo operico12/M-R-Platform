@@ -50,7 +50,7 @@ export include the time, in site time. It is a read-only copy; nothing is writte
 ## History of all units, by event (Ope, 3 Dec 2026)
 
 The page now opens on **Events**: one row per downtime event for every unit (linked flags are one event; a type switch is tagged ◆ Multi
-with the scheduled and unscheduled hours shown). The old place-by-place table is the **Places** tab.
+with the scheduled and unscheduled hours shown). There is no separate Places tab any more: the place of each event is a column, a **Place** pill filter (a stop in the chain, for example "Down in field - Bench 1510") and part of the search.
 
 - Columns: unit, model, type, system or reason (and "failure" when the event counts as one), place (first, and the latest if it moved),
   down since, out, down hours, in repair, waiting, work order. Click a row to open the event; the unit number opens the unit.
