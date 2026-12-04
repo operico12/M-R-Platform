@@ -16,6 +16,7 @@ import type { CmResponse, OilSample } from '../condition.js';
 import { generateOil } from './oil.js';
 import type { JobPlanVersion, RcmMode } from '../rcm.js';
 import { generateRcm } from './rcm.js';
+import type { Place } from '../places.js';
 import { failureText } from './text.js';
 import type { Asset, AssetLifecycleInterval, DownFlag, WorkOrder, LocationInterval, ShopLine, ShopLineClosure, SmuReading, Stage, StageInterval } from '../types.js';
 
@@ -36,7 +37,10 @@ export interface Dataset {
   lifecycle: AssetLifecycleInterval[];
   shopLines: ShopLine[];
   closures: ShopLineClosure[];
+  /** Names of the open places, kept in step with `places` (the move pickers and old screens read these). */
   fieldLocations: string[];
+  /** The managed field locations (docs/places.md). */
+  places: Place[];
   flags: DownFlag[];
   smu: SmuReading[];
   /** Work orders as the ERP would hold them. */
@@ -71,7 +75,18 @@ export const SYSTEMS: Record<string, { components: string[]; modes: string[]; we
 /** Starter cause codes (A9 reference lists). */
 export const CAUSES = ['Wear', 'Contamination', 'Fatigue', 'Installation error', 'Operator damage', 'Design', 'Lubrication'];
 
-export const FIELD_LOCATIONS = ['Pit 1 north', 'Pit 2 north ramp', 'Pit 2 south', 'Bench 1450', 'Bench 1480', 'Main haul road', 'ROM pad', 'Waste dump 3', 'Crusher pad'];
+export const FIELD_PLACE_DEFS: Array<Pick<Place, 'name' | 'kind' | 'area' | 'description'>> = [
+  { name: 'Pit 1 north', kind: 'pit', area: 'North pit' },
+  { name: 'Pit 2 north ramp', kind: 'ramp', area: 'North pit', description: 'Ramp out of pit 2' },
+  { name: 'Pit 2 south', kind: 'pit', area: 'South pit' },
+  { name: 'Bench 1450', kind: 'bench', area: 'South pit' },
+  { name: 'Bench 1480', kind: 'bench', area: 'South pit' },
+  { name: 'Main haul road', kind: 'haul_road', area: 'Roads' },
+  { name: 'ROM pad', kind: 'rom_pad', area: 'Plant' },
+  { name: 'Waste dump 3', kind: 'dump', area: 'Dumps' },
+  { name: 'Crusher pad', kind: 'crusher', area: 'Plant' },
+];
+export const FIELD_LOCATIONS = FIELD_PLACE_DEFS.map((x) => x.name);
 
 /** Mulberry32: small, fast, deterministic. */
 function rng(seed: number) {
@@ -499,6 +514,7 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     shopLines,
     closures,
     fieldLocations: FIELD_LOCATIONS,
+    places: FIELD_PLACE_DEFS.map((x, i) => ({ id: `place-${i + 1}`, siteId, ...x })),
     flags,
     workOrders,
     smu: smu.sort((a, b) => ms(a.at) - ms(b.at)),

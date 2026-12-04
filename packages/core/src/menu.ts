@@ -23,6 +23,7 @@ export const MENU_PAGES: MenuPage[] = [
   { href: '#/alerts', label: 'Alerts', group: 'today' },
   { href: '#/units', label: 'Units', group: 'assets', words: 'trucks equipment assets' },
   { href: '#/history', label: 'Asset history', group: 'assets', words: 'historical records downs log past stops export' },
+  { href: '#/places', label: 'Places', group: 'assets', words: 'field locations pit bench ramp dump haul road where units are' },
   { href: '#/components', label: 'Components', group: 'assets', words: 'engines life' },
   { href: '#/condition', label: 'Condition', group: 'assets', words: 'oil samples readings' },
   { href: '#/spares', label: 'Spares', group: 'assets', words: 'parts stock' },

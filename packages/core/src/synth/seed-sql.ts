@@ -60,7 +60,7 @@ for (const [i, l] of ds.shopLines.entries()) {
 for (const c of ds.closures) {
   out.push(`insert into shop_line_closures (tenant_id, site_id, shop_line_id, starts_at, ends_at, reason) select '${T}', '${S}', '${line(c.lineId)}', '${c.start}', ${c.end ? `'${c.end}'` : 'null'}, ${lit(c.reason)} where not exists (select 1 from shop_line_closures where shop_line_id = '${line(c.lineId)}' and starts_at = '${c.start}');`);
 }
-for (const f of ds.fieldLocations) out.push(`insert into field_locations (tenant_id, site_id, name) select '${T}', '${S}', ${lit(f)} where not exists (select 1 from field_locations where site_id = '${S}' and name = ${lit(f)});`);
+for (const p of ds.places) out.push(`insert into field_locations (tenant_id, site_id, name, kind, area, description) select '${T}', '${S}', ${lit(p.name)}, ${lit(p.kind)}, ${p.area ? lit(p.area) : 'null'}, ${p.description ? lit(p.description) : 'null'} where not exists (select 1 from field_locations where site_id = '${S}' and name = ${lit(p.name)});`);
 
 const assets = ds.assets.map((a) => ({ ...a, id: unit(a.id) }));
 out.push(`select app_save_assets('${S}', ${q(assets)});`);

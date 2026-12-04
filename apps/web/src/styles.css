@@ -711,3 +711,11 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .otile { display: flex; flex-direction: column; min-width: 74px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border); border-left: 4px solid var(--run); background: var(--surface); color: var(--text); text-decoration: none; font-size: 12px; }
 .otile:hover { background: var(--surface-2); }
 .otile strong { font-size: 13px; }
+
+/* Places page (docs/places.md) */
+.places .place-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.places .place-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; padding: 8px 0; border-top: 1px solid var(--line, #2a3340); }
+.places .place-row:first-child { border-top: 0; }
+.places .place-units { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.places .place-edit { grid-column: 1 / -1; display: grid; gap: 8px; }
+@media (max-width: 640px) { .places .place-row { grid-template-columns: 1fr; } }

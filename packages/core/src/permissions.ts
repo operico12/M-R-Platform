@@ -30,6 +30,7 @@ export type Action =
   | 'edit_codes'
   | 'open_close_line'
   | 'edit_shop_structure'
+  | 'edit_places'
   | 'change_flag_rules'
   | 'change_targets'
   | 'edit_alert_rules'
@@ -86,6 +87,7 @@ const MATRIX: Record<Action, Partial<Record<Role, Permission>>> = {
   edit_codes: { reliability_engineer: 'propose', admin: 'yes' },
   open_close_line: { supervisor: 'area', superintendent: 'yes', admin: 'yes' },
   edit_shop_structure: { reliability_engineer: 'propose', admin: 'yes' },
+  edit_places: { superintendent: 'yes', admin: 'yes' },
   change_flag_rules: { reliability_engineer: 'propose', superintendent: 'approve', admin: 'propose' },
   change_targets: { reliability_engineer: 'propose', superintendent: 'approve' },
   // Plan 11.2 "Edit alert rules and thresholds" (docs/alert-rules.md).
@@ -151,6 +153,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   edit_codes: 'Edit reason codes',
   open_close_line: 'Open or close a shop line',
   edit_shop_structure: 'Edit shops, lines, field locations and plant structure',
+  edit_places: 'Add, rename and retire places (field locations)',
   change_flag_rules: 'Change flag rules',
   change_targets: 'Change KPI targets',
   edit_alert_rules: 'Edit alert rules and thresholds',
