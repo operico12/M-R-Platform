@@ -4,7 +4,7 @@
 
 import {
   ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
-  currentStage, currentLocation, downSince, filterBoard, lineTimers, lineName, shiftSummary, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
+  currentStage, currentLocation, downAge, etaMissed, openAlerts, downSince, filterBoard, lineTimers, lineName, shiftSummary, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -40,6 +40,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   // Group the table by model or by the shop line a down unit is in (Ope, 4 Dec 2026).
   const [groupBy, setGroupByState] = useState<'none' | 'model' | 'line'>(() => { const g = new URLSearchParams(query).get('group'); return g === 'model' || g === 'line' ? g : 'none'; });
   const [tip, setTip] = useState(false);
+  const [opRows, setOpRows] = useState(false);
   const sync = (f: BoardFilter, t: string, g: 'none' | 'model' | 'line' = groupBy) => {
     const parts = [boardFilterToQuery(f), t ? `type=${encodeURIComponent(t)}` : '', g !== 'none' ? `group=${g}` : ''].filter(Boolean).join('&');
     // replaceState: a filtered board can be shared or reloaded without filling the back button.
@@ -108,6 +109,10 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
   const alertList = useMemo(() => sortAlerts(alerts.filter((a) => a.kind !== 'no_smu_reading')), [alerts]);
   const alertCount = alertList.length;
   const alertKinds = Object.entries(alertList.reduce<Record<string, number>>((m, a) => ({ ...m, [a.kind]: (m[a.kind] ?? 0) + 1 }), {}));
+  const ruleAlertCount = useMemo(
+    () => openAlerts(app.ruleAlerts, app.alertAnswers, app.now, app.alertSettings.snoozeDays, tz).open.length,
+    [app.ruleAlerts, app.alertAnswers, app.now, app.alertSettings.snoozeDays, tz],
+  );
   const ids = useMemo(() => rows.map((r) => r.unitId), [rows]);
   const shift = useMemo(() => {
     try {
@@ -204,7 +209,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     const eta = f.etas.at(-1);
     if (eta) {
       const late = Date.parse(eta.eta) < Date.parse(app.now);
-      return <span className={late ? 'eta-late' : ''}>{siteTime(eta.eta, tz, true)}{late && <span className="bt-sub">passed {hrs(eta.eta)} ago</span>}</span>;
+      return <span className={late ? 'eta-late' : ''}>{siteTime(eta.eta, tz, true)}{late && <span className="bt-sub">⚠ passed {hrs(eta.eta)} ago</span>}</span>;
     }
     if (hoursSince(f.start, app.now) >= app.rules.etaRequiredAfterHours) return <span className="eta-late">No ETA</span>;
     return <span className="muted">—</span>;
@@ -225,9 +230,9 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         <td className="bt-problem" data-label="Problem">{f ? f.reasonCode : <span className="muted">—</span>}</td>
         <td className="bt-stage" data-label="Stage">{f ? <span className={r.stageLate ? 'ch-warn-text' : ''}><FlagIcon code={st?.stage ?? 'no_stage'} /> {st ? STAGE_LABELS[st.stage] : BOARD_SUB_LABELS.no_stage}<span className="bt-sub">{hrs(stageSince(f))}</span></span> : <span className="muted">—</span>}</td>
         <td className="bt-time" data-label="Time">{r.since
-          ? <span className={f ? 'tm-down' : 'tm-up'}><span className="tm-arrow" aria-hidden="true">{f ? '↓' : '↑'}</span>{hrs(r.since)}</span>
+          ? <span className={f ? `tm-down tm-${downAge(hoursSince(r.since, app.now))}` : 'tm-up'}><span className="tm-arrow" aria-hidden="true">{f ? '↓' : '↑'}</span>{hrs(r.since)}</span>
           : <span className="muted small">no stops on record</span>}</td>
-        <td className="bt-eta" data-label="ETA">{etaCell(f)}</td>
+        <td className={`bt-eta${f && etaMissed(f, app.now) ? ' bt-eta-missed' : ''}`} data-label="ETA">{etaCell(f)}</td>
         <td className="bt-flags" data-label="Flags">
           {list.length === 0 ? <span className="muted">—</span> : (
             <ul className="fitems">
@@ -248,8 +253,8 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
       </tr>
     );
   };
-  // Unscheduled down first (longest first), then scheduled down, then operational (something open first).
-  const ordered = [...inGroup('unsched'), ...inGroup('sched'), ...inGroup('operational')];
+  // Down units first, longest stop first (Ope, 4 Dec 2026), then operational (something open first).
+  const ordered = [...[...inGroup('unsched'), ...inGroup('sched')].sort(longest), ...inGroup('operational')];
   const sectionOf = (r: Row): string => {
     if (groupBy === 'model') return r.model;
     if (!r.flag) return 'Operational';
@@ -262,13 +267,32 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
     const i = app.ds.shopLines.findIndex((l) => lineName(l) === name);
     return i >= 0 ? String(i).padStart(4, '0') : name === 'Not in a shop line' ? '8000' : '9000';
   };
+  const isPlain = (r: Row) => r.group === 'operational' && !r.busy && !r.flag;
+  // Units in use with nothing open are a tile grid, not 30 rows of dashes.
+  const plainBlock = (list: Row[], key: string): React.ReactNode[] => {
+    if (!list.length) return [];
+    if (opRows) return list.map(row);
+    return [(
+      <tr key={`p-${key}`} className="bplain"><td colSpan={8}>
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+          <strong className="small">{list.length} in use, nothing open</strong>
+        </div>
+        <div className="otiles">{list.map((r) => (
+          <a key={r.unitId} href={`#/unit/${r.unitId}`} className="otile" title={`${r.unitNumber} · ${r.model}${r.since ? ` · up ${hrs(r.since)}` : ''}`}>
+            <strong>{r.unitNumber}</strong><span>{r.since ? hrs(r.since) : '—'}</span>
+          </a>
+        ))}</div>
+      </td></tr>
+    )];
+  };
   const tableRows: React.ReactNode[] = (() => {
-    if (groupBy === 'none') return ordered.map(row);
+    if (groupBy === 'none') return [...ordered.filter((r) => opRows || !isPlain(r)).map(row), ...plainBlock(ordered.filter(isPlain), 'all')];
     const m = new Map<string, Row[]>();
     for (const r of ordered) m.set(sectionOf(r), [...(m.get(sectionOf(r)) ?? []), r]);
     return [...m].sort((x, y) => sectionRank(x[0]).localeCompare(sectionRank(y[0]))).flatMap(([name, list]) => [
       <tr key={`h-${name}`} className="bgroup"><th colSpan={8}>{name} <span className="muted">({list.length})</span></th></tr>,
-      ...list.map(row),
+      ...list.filter((r) => opRows || !isPlain(r)).map(row),
+      ...plainBlock(list.filter(isPlain), name),
     ]);
   })();
   const allSubs = groups.flatMap((g) => subsOf(g.group).map((x) => ({ ...x, group: g.group })));
@@ -319,7 +343,13 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </div>
       )}
 
-      <div className="bstatus" aria-label="Units by status, and alerts. Press a status to show only those units.">
+      {total > 0 && (
+        <ul className="fleetlegend" aria-hidden="true">
+          {bar.filter((b) => b.n > 0).map((b) => <li key={b.key}><span className={`lg-dot ${b.cls}`} />{b.word} <strong>{b.n}</strong> <span className="muted">{pct(b.n)}</span></li>)}
+        </ul>
+      )}
+
+      <div className="bstatus" aria-label="Units by status, and stop checks. Press a status to show only those units.">
         {TILES.map((g) => {
           const subs = subsOf(g.group);
           return (
@@ -345,11 +375,12 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
           onClick={toAlerts}
           title={tv ? undefined : 'Go to the alerts list'}
         >
-          <span className="bs-w">Alerts</span>
+          <span className="bs-w">Stop checks</span>
           <span className="bs-n">{alertCount}<span className="bs-pct">{alertCount && !tv ? 'see list ▾' : ''}</span></span>
           <span className="bs-subs">{alertCount ? alertKinds.slice(0, 2).map(([k, n]) => `${n} ${ALERT_PLAIN[k as Alert['kind']].title}`).join(' · ') : 'Nothing needs action'}</span>
         </button>
       </div>
+      {!tv && ruleAlertCount > 0 && <p className="small" style={{ margin: '4px 0' }}><a href="#/alerts">{ruleAlertCount} rule alert{ruleAlertCount === 1 ? '' : 's'} open</a> <span className="muted">(alert rules, the bell in the sidebar). Stop checks are the checks on units that are down.</span></p>}
 
       {!tv && (shift || lines.lines.length > 0) && (
         <div className="bstrips">
@@ -392,6 +423,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
               </button>
             ))}
           </div>
+          <button type="button" className="bchip" aria-pressed={opRows} onClick={() => setOpRows(!opRows)} title="Show every operational unit as a table row">Operational as rows</button>
           <label className="small">Group by{' '}
             <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as 'none' | 'model' | 'line')}>
               <option value="none">None</option><option value="model">Model</option><option value="line">Shop line</option>
@@ -423,7 +455,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
               {allSubs.map((x) => (
                 <button key={x.key} type="button" className={`bsub bsub-${x.sub} bsub-g-${x.group}`} aria-pressed={filter.subs.includes(x.key)}
                   onClick={() => setFilter({ ...filter, subs: toggleIn(filter.subs, x.key) })}>
-                  <FlagIcon code={x.sub} size={14} /> {BOARD_SUB_LABELS[x.sub]} <strong>{x.n}</strong>
+                  <FlagIcon code={x.sub} size={14} /> {x.group === 'unsched' ? 'Unscheduled · ' : x.group === 'sched' ? 'Scheduled · ' : ''}{BOARD_SUB_LABELS[x.sub]} <strong>{x.n}</strong>
                 </button>
               ))}
             </div>
@@ -440,9 +472,9 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
         </>
       )}
 
-      <section id="board-alerts" className="balerts" aria-label="Alerts">
-        <h3><FlagIcon code="alert" size={18} /> Alerts · {alertCount}{alertCount > 0 ? ', most urgent first' : ''}</h3>
-        {alertCount === 0 ? <p className="muted small">No alerts. Nothing needs action right now.</p> : (
+      <section id="board-alerts" className="balerts" aria-label="Stop checks">
+        <h3><FlagIcon code="alert" size={18} /> Stop checks · {alertCount}{alertCount > 0 ? ', most urgent first' : ''}</h3>
+        {alertCount === 0 ? <p className="muted small">No stop checks. Nothing needs action right now.</p> : (
           <ol>
             {alertList.map((x) => {
               const u = unitOf(x.unitId);
@@ -462,7 +494,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
             })}
           </ol>
         )}
-        {!tv && <a className="small" href="#/alerts">Open the alerts page</a>}
+        {!tv && <a className="small" href="#/alerts">Open the alerts page ({ruleAlertCount} rule alerts)</a>}
       </section>
 
 

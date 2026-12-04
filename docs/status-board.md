@@ -110,3 +110,16 @@ Code: `packages/core/src/board-extras.ts` (`shiftSummary`, `lineTimers`) with te
 - **How-to tip:** the "Press a status…" paragraph is a ? button next to the title that opens it; it is no longer at the bottom of the page.
 - **Where for an operational unit** shows "Last: <place>" (the location of its latest released flag, when that was a shop line or yard) or a dash; "In the field" is gone.
 - **Flags column:** waits of the open stop are listed longest first, and the total reads "Waiting 1 h 35 of 3 h 10 down".
+
+## Reading the board at a glance (Ope, 4 Dec 2026)
+
+- **Down units sort by time down, longest first**, scheduled and unscheduled together (the status pill still shows which). The time is amber from 4 h and red
+  from 12 h (`DOWN_AGE` in `board-extras.ts`; a display threshold, not a flag rule). A missed ETA (the latest ETA has passed) shows red with "passed N ago"
+  and the row's ETA cell is shaded.
+- **Alerts naming.** The board card and the list at the bottom are now **Stop checks**: the checks on units that are down (no ETA, ETA passed, waiting too
+  long...). The sidebar bell and the Alerts page count **rule alerts** (alert rules, docs/alert-rules.md). The card also shows "N rule alerts" and links
+  to the Alerts page, so the two numbers are never shown under the same name.
+- **Legend** under the coloured bar: each segment is named with its count and share (in use, standby, parked, scheduled down, unscheduled down).
+- **Sub-status chips** for a down group carry the group: "Unscheduled · In repair", "Scheduled · In repair".
+- **Operational units in use with nothing open** are a compact tile grid (unit number and up time, click to open) instead of one row each; "Show as rows" switches
+  back. Down, standby, parked, proposed and flagged units keep full rows. With Group by, each group has its own tile block.

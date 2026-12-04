@@ -78,3 +78,17 @@ export function lineTimers(lines: ShopLine[], flags: DownFlag[], closures: ShopL
   const soon = freeNow === 0 ? out.filter((l) => l.nextFree).sort((a, b) => ms(a.nextFree!) - ms(b.nextFree!))[0] : undefined;
   return { lines: out, freeNow, ...(soon ? { soonest: { lineId: soon.line.id, at: soon.nextFree! } } : {}) };
 }
+
+// ---------- how long a stop has run, and a missed ETA ----------
+
+/** Down time colours on the board: amber from 4 h, red from 12 h (Ope, 4 Dec 2026). A display threshold, not a flag rule. */
+export const DOWN_AGE = { amberHours: 4, redHours: 12 } as const;
+export type DownAge = 'ok' | 'amber' | 'red';
+
+export const downAge = (hours: number): DownAge => (hours >= DOWN_AGE.redHours ? 'red' : hours >= DOWN_AGE.amberHours ? 'amber' : 'ok');
+
+/** The latest ETA on the flag has passed. */
+export const etaMissed = (flag: Pick<DownFlag, 'etas'>, now: Iso): boolean => {
+  const eta = flag.etas.at(-1);
+  return !!eta && ms(eta.eta) < ms(now);
+};
