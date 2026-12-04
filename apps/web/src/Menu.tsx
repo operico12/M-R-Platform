@@ -3,7 +3,7 @@
 // on this device; they are a convenience, not records.
 
 import {
-  MENU_GROUPS, MENU_LIMITS, MENU_PAGES, addRecent, cleanPins, menuPage, pageForRoute, recentToShow, searchPages, togglePin,
+  MENU_GROUPS, MENU_PAGES, pageForRoute, searchPages,
   type MenuGroupId, type MenuPage,
 } from '@mr/core';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
@@ -29,9 +29,6 @@ const SEARCH = <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>;
 const SUN = <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>;
 const MOON = <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />;
 
-const Star = ({ on }: { on: boolean }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">{ICONS.pinned}</svg>
-);
 
 function useStored<T>(key: string, read: (v: unknown) => T): [T, (v: T) => void] {
   const load = () => { try { const s = localStorage.getItem(key); return read(s === null ? null : JSON.parse(s)); } catch { return read(null); } };
@@ -41,7 +38,6 @@ function useStored<T>(key: string, read: (v: unknown) => T): [T, (v: T) => void]
   return [v, save];
 }
 
-const readRecent = (v: unknown) => (Array.isArray(v) ? v.filter((h): h is string => typeof h === 'string' && !!menuPage(h)).slice(0, MENU_LIMITS.recent) : []);
 
 export interface MenuProps {
   hash: string;
@@ -94,8 +90,6 @@ const PageIcon = ({ p }: { p: MenuPage }) => <svg className="sb-ico" width="18" 
 
 export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, onTheme, hidden = [] }: MenuProps) {
   const current = pageForRoute(hash);
-  const [pins, setPins] = useStored(`mr.pins.${storeKey}`, cleanPins);
-  const [recent, setRecent] = useStored(`mr.recent.${storeKey}`, readRecent);
   const [shut, setShut] = useStored<string[]>('mr.menu.shut', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []));
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -106,7 +100,6 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
   // Follow the page: remember it as recent, close the phone drawer.
   useEffect(() => {
     if (!current) return;
-    if (current.href !== '#/tv') setRecent(addRecent(recent, current.href));
     setDrawer(false);
   }, [current?.href]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -126,17 +119,12 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const pin = (href: string) => {
-    const r = togglePin(pins, href);
-    if (r.ok) { setPins(r.pins); setMsg(null); } else setMsg(r.error);
-  };
   const results = useMemo(() => searchPages(q), [q]);
   const go = (href: string) => { window.location.hash = href; setQ(''); setDrawer(false); };
   const toggle = (id: string) => setShut(shut.includes(id) ? shut.filter((x) => x !== id) : [...shut, id]);
 
   const row = (p: MenuPage, showGroup = false) => {
     const n = counts[p.href] ?? 0;
-    const on = pins.includes(p.href);
     return (
       <li key={p.href} className="sb-row">
         <a href={p.href} aria-current={current?.href === p.href ? 'page' : undefined} onClick={() => { setQ(''); setDrawer(false); }}>
@@ -144,13 +132,10 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
           <span className="sb-label">{p.label}{showGroup && <small> · {MENU_GROUPS.find((g) => g.id === p.group)?.label}</small>}</span>
           {n > 0 && <span className="nav-count" aria-label={countLabel(p.href, n)}>{n}</span>}
         </a>
-        <button type="button" className="sb-pin" aria-pressed={on} aria-label={`${on ? 'Unpin' : 'Pin'} ${p.label}`} title={on ? 'Unpin' : 'Pin'} onClick={() => pin(p.href)}><Star on={on} /></button>
       </li>
     );
   };
 
-  const pinned = pins.map(menuPage).filter((p): p is MenuPage => !!p);
-  const recents = recentToShow(recent, pins).map(menuPage).filter((p): p is MenuPage => !!p);
   const alerts = counts['#/alerts'] ?? 0;
 
   return (
@@ -180,8 +165,6 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
             </>
           ) : (
             <>
-              {pinned.length > 0 && (<><h2 className="menu-head">Pinned</h2><ul className="menu-list">{pinned.map((p) => row(p))}</ul></>)}
-              {recents.length > 0 && (<><h2 className="menu-head">Recent</h2><ul className="menu-list">{recents.map((p) => row(p))}</ul></>)}
               {MENU_GROUPS.map((g) => {
                 const pages = MENU_PAGES.filter((p) => p.group === g.id && !hidden.includes(p.href));
                 if (!pages.length) return null;
