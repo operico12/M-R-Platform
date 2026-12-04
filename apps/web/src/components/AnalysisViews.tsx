@@ -139,7 +139,7 @@ export function LevelsView({ a, mode }: { a: FilteredAnalysis; mode: 'jack' | 'p
                   <tr key={k.key}>
                     <td>{i + 1}</td><td>{k.path[k.path.length - 1]}</td><td className="num">{k.events}</td><td className="num">{fmtHours(k.hours)}</td>
                     <td className="num">{total ? Math.round((k.hours / total) * 100) : 0}%</td>
-                    {jk && <td>{ZONE_LABELS[jk.points.find((p) => p.key === k.key)?.zone ?? 'within']}</td>}
+                    {jk && (() => { const z = jk.points.find((p) => p.key === k.key)?.zone ?? 'within'; return <td className="nowrap"><span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: ZONE_COLOR[z], marginRight: 6 }} />{ZONE_LABELS[z]}</td>; })()}
                   </tr>
                 ));
               })()}
@@ -184,7 +184,7 @@ function JackChart({ kids, onPick, onHide }: { kids: LevelNode[]; onPick: (n: Le
                   );
                 }} />
             ))}
-            <Legend verticalAlign="top" height={24} />
+            <Legend verticalAlign="top" height={36} />
           </ScatterChart>
         </ResponsiveContainer>
       </div>
