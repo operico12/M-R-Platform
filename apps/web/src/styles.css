@@ -729,6 +729,6 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .bstrip dt { font-size: 13px; }
 
 /* Reliability: every chart at a glance (docs/analysis-views.md) */
-.reliab-glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: var(--s2); }
+.reliab-glance { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .reliab-cell { min-width: 0; }
-.reliab-cell-body { max-height: 440px; overflow: auto; }
+.reliab-cell-body { overflow-x: auto; }

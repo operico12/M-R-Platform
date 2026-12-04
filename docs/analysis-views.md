@@ -52,8 +52,8 @@ Failure events per component (`release.component`, "Not recorded" when none) wit
 ## All charts at a glance (4 Dec 2026)
 
 Ope asked to see all the reliability charts at once. On the Reliability tab the Chart list sits right after the date range
-in the filter bar. "All charts at a glance" (the default) shows every view in a two-column grid, each in its own card that
-scrolls inside itself, with an Open link; picking one chart in the list shows it full size, with a "Show all charts" link
+in the filter bar. "All charts at a glance" (the default) shows every view one under the other, each in a full-width card at its natural height (no
+inner scrolling, nothing squeezed into a half column), with an Open link; picking one chart in the list shows it full size, with a "Show all charts" link
 to go back. The charts follow the same filters as the rest of the page.
 
 History of all units: the Last 7 days, 30 days, 90 days and 1 year chips are now one Range list beside Search. Choosing
