@@ -1,0 +1,60 @@
+-- Demo simulator test (docs/synthetic-fleet.md): only a synthetic site, nobody but the owner can run it,
+-- and what it writes obeys the flag rules.
+\set QUIET on
+\o /dev/null
+begin;
+insert into tenants (id, name) values ('20000000-0000-0000-0000-000000000001', 'Sim tenant');
+insert into sites (id, tenant_id, name, time_zone) values
+  ('20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Sim mine (synthetic)', 'America/Vancouver'),
+  ('20000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'Real mine', 'America/Vancouver');
+insert into shops (id, tenant_id, site_id, name) values ('20000000-0000-0000-0000-0000000000a0', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'Shop');
+insert into shop_lines (id, tenant_id, site_id, shop_id, number, line_type, capacity) values
+  ('20000000-0000-0000-0000-0000000000b1', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-0000000000a0', 1, 'general', 1),
+  ('20000000-0000-0000-0000-0000000000b2', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-0000000000a0', 2, 'pm', 1),
+  ('20000000-0000-0000-0000-0000000000b3', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-0000000000a0', 3, 'tyre', 1);
+insert into field_locations (tenant_id, site_id, name, kind) values ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'Pit 1', 'pit');
+insert into assets (id, tenant_id, site_id, unit_number)
+  select ('20000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'HT' || (100 + i) from generate_series(1, 12) i;
+insert into asset_attributes (tenant_id, site_id, asset_id, model, lifecycle, effective_from)
+  select tenant_id, site_id, id, '793F', 'active', now() - interval '400 days' from assets where site_id = '20000000-0000-0000-0000-000000000002';
+
+-- Not a synthetic site: refused.
+do $$ begin
+  begin
+    perform demo_simulate('20000000-0000-0000-0000-000000000003', now() - interval '1 day', now());
+    raise exception 'ran on a real site';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- Eight days on the synthetic site.
+select demo_simulate('20000000-0000-0000-0000-000000000002', now() - interval '8 days', now(), interval '15 minutes');
+do $$ declare n int; begin
+  select count(*) into n from down_flags where site_id = '20000000-0000-0000-0000-000000000002';
+  if n < 5 then raise exception 'too few flags: %', n; end if;
+  if not exists (select 1 from down_flags where flag_type = 'scheduled') then raise exception 'no PM'; end if;
+  if not exists (select 1 from down_flags where flag_type = 'unscheduled' and state = 'released' and component is not null) then raise exception 'no coded release'; end if;
+  if exists (select 1 from down_flags where state = 'open' and ends_at is not null) or exists (select 1 from down_flags where state = 'released' and ends_at is null) then raise exception 'flag ends wrong'; end if;
+  if exists (select 1 from down_flags d where d.state = 'open' and (select count(*) from flag_stage_intervals s where s.flag_id = d.id and s.ends_at is null) <> 1) then raise exception 'open flag without one open stage'; end if;
+  if exists (select 1 from down_flags d where d.state = 'open' and (select count(*) from flag_location_intervals s where s.flag_id = d.id and s.ends_at is null) <> 1) then raise exception 'open flag without one open place'; end if;
+  if exists (select 1 from down_flags d where d.state = 'released' and exists (select 1 from flag_stage_intervals s where s.flag_id = d.id and s.ends_at is null)) then raise exception 'released flag with an open stage'; end if;
+  if exists (select 1 from (select li.shop_line_id, count(*) c from flag_location_intervals li join down_flags d on d.id = li.flag_id where li.ends_at is null and d.state = 'open' and li.shop_line_id is not null group by 1) x
+             where c > 1) then raise exception 'a bay holds more than its capacity'; end if;
+  if (select count(*) from smu_readings where site_id = '20000000-0000-0000-0000-000000000002') < 12 then raise exception 'no SMU readings'; end if;
+  if (select last_tick from demo_sim_state where site_id = '20000000-0000-0000-0000-000000000002') < now() - interval '20 minutes' then raise exception 'last tick not kept'; end if;
+end $$;
+
+-- A tick carries on from the last one and does nothing wrong when called twice at once.
+select demo_tick('20000000-0000-0000-0000-000000000002');
+select demo_tick('20000000-0000-0000-0000-000000000002');
+
+-- App users cannot run it.
+set local role authenticated;
+do $$ begin
+  begin
+    perform demo_tick();
+    raise exception 'an app user ran the simulator';
+  exception when insufficient_privilege then null; end;
+end $$;
+rollback;
+\o
+\echo demo_sim: ok

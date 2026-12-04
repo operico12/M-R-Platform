@@ -1,4 +1,4 @@
-// pnpm seed:sql --admin you@example.com [--units 40] [--days 120] [--end ISO] [--realistic] > seed.sql
+// pnpm seed:sql --admin you@example.com [--units 40] [--days 120] [--end ISO] [--realistic] [--lean] > seed.sql
 // pnpm seed:sql --components-only --days 30 --end ISO > components.sql   (adds the phase 3
 //   component history to a demo site loaded earlier with the same --units, --days, --seed and --end)
 // pnpm seed:sql --condition-only --days 30 --end ISO > condition.sql   (adds the oil analysis history
@@ -23,6 +23,8 @@ const opt = (name: string) => {
 const componentsOnly = args.includes('--components-only');
 const conditionOnly = args.includes('--condition-only');
 const rcmOnly = args.includes('--rcm-only');
+/** Lean: no flags, SMU, work orders, components or oil. The demo simulator in the database makes the history (docs/synthetic-fleet.md). */
+const lean = args.includes('--lean');
 const admin = opt('admin')?.trim().toLowerCase();
 if (!componentsOnly && !conditionOnly && !rcmOnly && (!admin || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(admin))) {
   console.error('Usage: pnpm seed:sql --admin you@example.com > seed.sql');
@@ -72,6 +74,7 @@ for (const l of ds.lifecycle.filter((x) => x.status !== 'active')) {
   out.push(`insert into asset_attributes (tenant_id, site_id, asset_id, fleet_id, model, lifecycle, effective_from, effective_to) select tenant_id, site_id, asset_id, fleet_id, model, '${l.status}', '${l.start}', ${l.end ? `'${l.end}'` : 'null'} from asset_attributes where asset_id = '${unit(l.assetId)}' and effective_to = '${l.start}';`);
 }
 
+if (!lean) {
 const flags = ds.flags.map((f) => ({
   ...f, id: flagId.get(f.id), siteId: S, unitId: unit(f.unitId), linkedFromFlagId: f.linkedFromFlagId ? flagId.get(f.linkedFromFlagId) : undefined,
   locations: f.locations.map((l) => ({ ...l, shopLineId: line(l.shopLineId) })),
@@ -82,6 +85,7 @@ const smu = ds.smu.map((r) => ({ unitId: unit(r.unitId), at: r.at, hours: r.hour
 for (let i = 0; i < smu.length; i += 2000) out.push(`select app_save_smu('${S}', ${q(smu.slice(i, i + 2000))});`);
 const wos = ds.workOrders.map((w) => ({ ...w, id: uuid(`wo:${w.id}`), assetId: w.assetId ? unit(w.assetId) : undefined }));
 for (let i = 0; i < wos.length; i += 500) out.push(`select app_save_work_orders('${S}', ${q(wos.slice(i, i + 500))});`);
+}
 out.push(`select app_save_codes('${S}', ${q(defaultReasonCodes().map((c) => ({ ...c, id: uuid(`code:${c.id}`) })))});`);
 
 // First Admin: an invite that becomes a membership when this email signs in.
@@ -92,7 +96,7 @@ out.push(`insert into site_invites (tenant_id, site_id, email, name, role, scope
 // editor is not a client, so the guards let it through, and who and when come from the history.
 const SUP = uuid('user:supervisor');
 const comp = (id: string) => uuid(`component:${id}`);
-if (!conditionOnly && !rcmOnly) {
+if (!lean && !conditionOnly && !rcmOnly) {
 const comps = ds.components.map((c) => ({ id: comp(c.id), serial: c.serial, kind: c.kind, models: c.models, hoursAtEntry: c.hoursAtEntry, rebuildsAtEntry: c.rebuildsAtEntry, createdAt: c.createdAt }));
 out.push(`insert into components (id, tenant_id, site_id, serial, kind, models, hours_at_entry, rebuilds_at_entry, created_by, created_at)
   select (x->>'id')::uuid, '${T}', '${S}', x->>'serial', x->>'kind', array(select jsonb_array_elements_text(x->'models')), (x->>'hoursAtEntry')::numeric, (x->>'rebuildsAtEntry')::int, '${SUP}', (x->>'createdAt')::timestamptz
@@ -116,7 +120,7 @@ out.push(`insert into life_targets (id, tenant_id, site_id, model, kind, hours, 
 // Phase 3: oil analysis and responses (docs/condition-monitoring.md), written straight to the tables like
 // the components above. 400 samples a statement keeps each well under the SQL editor's size limit.
 const RE = uuid('user:reliability_engineer');
-if (!componentsOnly && !rcmOnly) {
+if (!lean && !componentsOnly && !rcmOnly) {
   const who = (id: string) => (id === 'demo-supervisor' ? SUP : RE);
   const samples = ds.oilSamples.map((x) => ({ ...x, id: uuid(`oil:${x.id}`), unitId: unit(x.unitId), by: who(x.enteredBy) }));
   for (let i = 0; i < samples.length; i += 400) {
@@ -148,4 +152,26 @@ if (!componentsOnly && !conditionOnly) {
 }
 out.push('commit;');
 out.push(rcmOnly ? '-- Done. Open RCM in the app to see the library and job plans.' : conditionOnly ? '-- Done. Open Condition in the app to see the board.' : componentsOnly ? '-- Done. Open Components in the app to see the board.' : `-- Done. Sign in to the app as ${admin} to become the site Admin, then invite others from Console > Users.`);
+
+if (lean && !componentsOnly && !conditionOnly && !rcmOnly) {
+  // The database simulator (migration 38) makes the history, then pg_cron keeps it going (docs/synthetic-fleet.md).
+  const to = Date.parse(ds.generatedAt);
+  const days = Number(opt('days') ?? 120);
+  const chunk = 5; // days per statement, so none runs long
+  out.push('-- History: run each line; they carry on from one another. If the editor times out, run the lines a few at a time.');
+  for (let d = days; d > 0; d -= chunk) {
+    const from = new Date(to - d * 864e5).toISOString();
+    const upto = new Date(to - Math.max(0, d - chunk) * 864e5).toISOString();
+    out.push(`select demo_simulate('${S}', '${from}', '${upto}', interval '${d > 14 ? 30 : 15} minutes');`);
+  }
+  out.push('-- Steady updates: every 5 minutes the demo carries on from where it stopped (needs the pg_cron extension).');
+  out.push(`do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('demo-tick', '*/5 * * * *', 'select demo_tick()');
+    raise notice 'Scheduled: demo-tick every 5 minutes.';
+  else
+    raise notice 'pg_cron is not enabled. Enable it under Database, Extensions, then run: select cron.schedule(''demo-tick'', ''*/5 * * * *'', ''select demo_tick()'');';
+  end if;
+end $$;`);
+}
 process.stdout.write(out.join('\n') + '\n');
