@@ -213,7 +213,7 @@ export function Analysis({ query }: { query: string }) {
                     <tr key={event.id} className="clickable" onClick={() => { window.location.hash = `#/event/${f.id}`; }}>
                       <td><a href={`#/unit/${event.unitId}`} onClick={(e) => e.stopPropagation()}>{unitName(event.unitId)}</a></td>
                       <td className="nowrap">{siteTime(event.start, tz, true)}</td>
-                      <td className="nowrap">{flags.map((x) => (x.type === 'scheduled' ? 'Scheduled' : 'Unscheduled')).join(' → ')}</td>
+                      <td className="nowrap">{flags.map((x, i) => <span key={x.id}>{i > 0 ? ' → ' : ''}{x.type === 'scheduled' ? <span className="status sched">▲ Scheduled</span> : <span className="status down">■ Unscheduled</span>}</span>)}</td>
                       <td>{flagSystem(f)}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
                       <td className="nowrap">{flagWhere(f) === 'field' ? 'Field' : lineName(f.locations.find((l) => l.shopLineId)?.shopLineId) || 'Shop'}</td>
                       <td className="num nowrap">{fmtHours(hours)}</td>

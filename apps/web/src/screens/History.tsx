@@ -244,8 +244,8 @@ function EventsHistory() {
                 onClick={() => { window.location.hash = `#/event/${r.key}`; }} onKeyDown={(e) => { if (e.key === 'Enter') window.location.hash = `#/event/${r.key}`; }}>
                 <td><a href={`#/unit/${r.unitId}`} onClick={(e) => e.stopPropagation()}>{r.unitNumber}</a></td>
                 <td>{r.model}</td>
-                <td>{r.kind === 'multi' ? <span className="status stale" title="Moved between scheduled and unscheduled">◆ Multi</span> : r.kind === 'scheduled' ? '▲ Scheduled' : '■ Unscheduled'}
-                  {r.kind === 'multi' && <div className="small muted">▲ {fmtHours(r.scheduledH)} · ■ {fmtHours(r.unscheduledH)}</div>}</td>
+                <td className="nowrap">{r.kind === 'multi' ? <span className="status stale" title="Moved between scheduled and unscheduled">◆ Multi</span> : r.kind === 'scheduled' ? <span className="status sched">▲ Scheduled</span> : <span className="status down">■ Unscheduled</span>}
+                  {r.kind === 'multi' && <div className="small muted"><span className="status sched">▲</span> {fmtHours(r.scheduledH)} · <span className="status down">■</span> {fmtHours(r.unscheduledH)}</div>}</td>
                 <td>{r.what}{r.isFailure ? <span className="small muted"> · failure</span> : null}</td>
                 <td>{r.place}</td>
                 <td>{siteTime(r.start, tz, true)}</td>
