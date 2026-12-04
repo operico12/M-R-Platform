@@ -10,8 +10,7 @@ import { fmtHours, fmtNum, fmtPct, siteTime } from '../format';
 import { newHref } from '../improve/describe';
 import { useApp } from '../store';
 
-const EVENTS_PER_PAGE = 25;
-let keptTab: 'summary' | 'reliability' | 'events' = 'summary';
+let keptTab: 'summary' | 'reliability' = 'summary';
 const GROUPS: Array<[ParetoKey, string]> = [['system', 'System'], ['component', 'Component'], ['failure_mode', 'Failure mode'], ['unit', 'Unit'], ['reason', 'Reason code']];
 
 export function Analysis({ query }: { query: string }) {
@@ -26,8 +25,6 @@ export function Analysis({ query }: { query: string }) {
   const [tab, setTabState] = useState(keptTab);
   const setTab = (t: typeof keptTab) => { keptTab = t; setTabState(t); };
   const [chart, setChart] = useState<ReliabView>('all');
-  const [q, setQ] = useState('');
-  const [page, setPage] = useState(0);
   const unitName = (id: string) => app.ds.assets.find((a) => a.id === id)?.unitNumber ?? id;
   const lineName = (id?: string) => { const l = app.ds.shopLines.find((x) => x.id === id); return l ? l.name ?? `Line ${l.number}` : ''; };
 
@@ -75,10 +72,6 @@ export function Analysis({ query }: { query: string }) {
     URL.revokeObjectURL(url);
   };
 
-  const lc = q.trim().toLowerCase();
-  const shown = lc ? rows.filter(({ event, flags }) => [unitName(event.unitId), ...flags.flatMap((f) => [flagSystem(f), f.release?.component ?? '', f.release?.failureModes?.join(' ') ?? '', f.workOrders.join(' ')])].join(' ').toLowerCase().includes(lc)) : rows;
-  const pages = Math.max(1, Math.ceil(shown.length / EVENTS_PER_PAGE));
-  const pg = Math.min(page, pages - 1);
   const actionBtn = { display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const;
   const topN = pareto.slice(0, 10);
   const paretoData = topN.map((r) => ({ key: r.key, hours: Math.round(r.hours), cumulative: Math.round(r.cumulative * 100), label: `${Math.round(r.hours).toLocaleString()} h · ${Math.round(r.share * 100)}%` }));
@@ -118,9 +111,10 @@ export function Analysis({ query }: { query: string }) {
       <p className="small muted" style={{ margin: 0 }}>PA, utilisation and MTBF follow the unit and date filters. The other filters choose which downtime is analysed below.</p>
 
       <div className="chips" role="tablist" aria-label="Analysis sections">
-        {([['summary', 'Summary'], ['reliability', 'Reliability'], ['events', `Events (${rows.length})`]] as const).map(([k, l]) => (
+        {([['summary', 'Summary'], ['reliability', 'Reliability']] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className="chip" aria-pressed={tab === k} style={{ minHeight: 40 }} onClick={() => setTab(k)}>{l}</button>
         ))}
+        <button className="btn" style={{ marginLeft: 'auto' }} onClick={exportRows} disabled={!rows.length} title="One row per flag for the events that match the filters. The searchable list is History.">Export {rows.length} events (CSV)</button>
       </div>
 
       {tab === 'summary' && (
@@ -194,47 +188,6 @@ export function Analysis({ query }: { query: string }) {
 
       {tab === 'reliability' && (
         <ReliabilityViews a={a} view={chart} onView={setChart} onUnit={(id) => setFilter({ ...filter, units: [id] })} onSystem={(sys) => setFilter({ ...filter, systems: [sys], systemsExclude: false })} onCell={(id, sys) => setFilter({ ...filter, units: [id], systems: [sys], systemsExclude: false })} />
-      )}
-
-      {tab === 'events' && (
-        <section>
-          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-            <input type="search" value={q} placeholder="Search unit, system, component, work order…" aria-label="Search events" style={{ minHeight: 40, minWidth: 280, padding: '0 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)' }}
-              onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-            <button className="btn" onClick={exportRows} disabled={!rows.length}>Export all {rows.length} to CSV</button>
-          </div>
-          <div className="table-wrap">
-            <table className="an-events">
-              <thead><tr><th>Unit</th><th>Start</th><th>Type</th><th>System · component · mode</th><th>Where</th><th className="num">Down</th><th>Failure</th><th>Work order</th></tr></thead>
-              <tbody>
-                {shown.slice(pg * EVENTS_PER_PAGE, (pg + 1) * EVENTS_PER_PAGE).map(({ event, flags, hours }) => {
-                  const f = flags[0]!;
-                  return (
-                    <tr key={event.id} className="clickable" onClick={() => { window.location.hash = `#/event/${f.id}`; }}>
-                      <td><a href={`#/unit/${event.unitId}`} onClick={(e) => e.stopPropagation()}>{unitName(event.unitId)}</a></td>
-                      <td className="nowrap">{siteTime(event.start, tz, true)}</td>
-                      <td className="nowrap">{flags.map((x, i) => <span key={x.id}>{i > 0 ? ' → ' : ''}{x.type === 'scheduled' ? <span className="status sched">▲ Scheduled</span> : <span className="status down">■ Unscheduled</span>}</span>)}</td>
-                      <td>{flagSystem(f)}{f.release?.component ? ` · ${f.release.component}` : ''}{f.release?.failureModes?.length ? ` · ${f.release.failureModes.join(', ')}` : ''}</td>
-                      <td className="nowrap">{flagWhere(f) === 'field' ? 'Field' : lineName(f.locations.find((l) => l.shopLineId)?.shopLineId) || 'Shop'}</td>
-                      <td className="num nowrap">{fmtHours(hours)}</td>
-                      <td>{event.isFailure ? 'Yes' : event.isMinorStop ? 'Minor stop' : 'No'}</td>
-                      <td className="nowrap">{flags.flatMap((x) => x.workOrders).join(', ')}</td>
-                    </tr>
-                  );
-                })}
-                {!shown.length && <tr><td colSpan={8} className="muted">No events match.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <div className="row" style={{ justifyContent: 'space-between', marginTop: 8 }}>
-            <span className="small muted">Longest first. {shown.length ? `${pg * EVENTS_PER_PAGE + 1}–${Math.min(shown.length, (pg + 1) * EVENTS_PER_PAGE)} of ${shown.length}.` : ''} Click a row to open the event.</span>
-            <span className="row" style={{ gap: 8 }}>
-              <button className="btn" disabled={pg === 0} onClick={() => setPage(pg - 1)}>Previous</button>
-              <span className="small">Page {pg + 1} of {pages}</span>
-              <button className="btn" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>Next</button>
-            </span>
-          </div>
-        </section>
       )}
     </div>
   );
