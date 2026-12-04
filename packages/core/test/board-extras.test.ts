@@ -74,3 +74,13 @@ describe('shop line timers', () => {
     expect(t.lines).toHaveLength(1);
   });
 });
+
+describe('down time colours and missed ETA', () => {
+  it('amber from 4 h, red from 12 h', async () => {
+    const { downAge, etaMissed } = await import('../src/board-extras.js');
+    expect([0, 3.99, 4, 11.99, 12, 40].map(downAge)).toEqual(['ok', 'ok', 'amber', 'amber', 'red', 'red']);
+    expect(etaMissed(flags[0]!, NOW)).toBe(false); // ETA 17:00, now 14:00
+    expect(etaMissed(flags[0]!, L('2026-11-10 17:30'))).toBe(true);
+    expect(etaMissed(flags[2]!, NOW)).toBe(false); // no ETA is not a missed ETA
+  });
+});
