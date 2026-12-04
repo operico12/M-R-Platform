@@ -77,4 +77,6 @@ union all
 select 37, '20261204000001_places.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='app_save_places'), 'function app_save_places'
 union all
 select 38, '20261205000001_demo_sim.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_tick'), 'function demo_tick'
+union all
+select 39, '20261205000002_demo_backfill.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_backfill'), 'function demo_backfill'
 order by 1;

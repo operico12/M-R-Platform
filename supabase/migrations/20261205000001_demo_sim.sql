@@ -8,7 +8,9 @@ create table if not exists demo_sim_state (
   tenant_id uuid not null references tenants(id) on delete restrict,
   site_id uuid primary key references sites(id) on delete restrict,
   started_at timestamptz not null,
-  last_tick timestamptz not null
+  last_tick timestamptz not null,
+  -- 1 is a normal operation; 2 gives twice as many failures.
+  rate numeric not null default 1 check (rate > 0 and rate <= 10)
 );
 alter table demo_sim_state enable row level security;
 revoke all on demo_sim_state from public, anon, authenticated;
@@ -111,12 +113,12 @@ end $$;
 create or replace function demo_step(p_site uuid, p_t timestamptz, p_dt interval) returns void
 language plpgsql set search_path = public as $$
 declare
-  v_tenant uuid; v_tz text; v_dt_h numeric := extract(epoch from p_dt) / 3600; v_started timestamptz;
+  v_tenant uuid; v_tz text; v_dt_h numeric := extract(epoch from p_dt) / 3600; v_started timestamptz; v_rate numeric;
   day_f numeric; u uuid; r record; p numeric; v_line uuid; v_place text; v_flag uuid; sys record; h int; mean_h numeric; hz numeric;
   field_first boolean; v_types text[];
 begin
   select s.tenant_id, s.time_zone into v_tenant, v_tz from sites s where s.id = p_site;
-  select started_at into v_started from demo_sim_state where site_id = p_site;
+  select started_at, rate into v_started, v_rate from demo_sim_state where site_id = p_site;
 
   -- A different number of failures each day: about 15% quiet days, 15% busy, the rest normal (mean 1.095).
   declare dayn int := floor(extract(epoch from ((p_t at time zone v_tz)::date)::timestamp) / 86400); dh numeric := (abs(hashtext(p_site::text || dayn::text)) % 1000) / 1000.0;
@@ -204,7 +206,7 @@ begin
     where a.site_id = p_site and a.asset_class = 'mobile' and a.retired_at is null and aa.lifecycle = 'active'
       and not exists (select 1 from down_flags d where d.asset_id = a.id and (d.state = 'open' or d.ends_at > p_t))
   loop
-    p := v_dt_h / r.cal_mtbf_h * day_f / 1.095;
+    p := v_dt_h / r.cal_mtbf_h * day_f / 1.095 * coalesce(v_rate, 1);
     continue when random() >= p;
     select * into sys from demo_systems() order by random() * 1.0 / weight limit 1;
     v_flag := gen_random_uuid();
@@ -254,13 +256,16 @@ begin
   if floor(extract(epoch from ((p_t at time zone v_tz) - interval '6 hours')) / 43200) <> floor(extract(epoch from (((p_t - p_dt) at time zone v_tz) - interval '6 hours')) / 43200) then
     insert into smu_readings (tenant_id, site_id, asset_id, read_at, hours, source)
     select v_tenant, p_site, a.id, p_t,
-      round((coalesce((select s.hours from smu_readings s where s.asset_id = a.id order by s.read_at desc limit 1), 8000 + demo_hash(a.id, 'smu0') * 400)
+      round((coalesce((select s.hours from smu_readings s where s.asset_id = a.id and s.read_at < p_t order by s.read_at desc limit 1), 8000 + demo_hash(a.id, 'smu0') * 400)
         + 12 * (0.8 + demo_hash(a.id, 'util') / 700.0)
           * greatest(0, 1 - coalesce((select sum(extract(epoch from least(coalesce(d.ends_at, p_t), p_t) - greatest(d.starts_at, p_t - interval '12 hours'))) / 43200
               from down_flags d where d.asset_id = a.id and d.state in ('open', 'released') and d.starts_at < p_t and coalesce(d.ends_at, p_t) > p_t - interval '12 hours'), 0)))::numeric, 1),
       'synthetic'
     from assets a join lateral (select * from asset_attributes x where x.asset_id = a.id and x.effective_to is null) aa on true
-    where a.site_id = p_site and a.asset_class = 'mobile' and a.retired_at is null and aa.lifecycle = 'active';
+    where a.site_id = p_site and a.asset_class = 'mobile' and a.retired_at is null and aa.lifecycle = 'active'
+      -- Readings that are already there (the units' own history) are left alone.
+      and not exists (select 1 from smu_readings s where s.asset_id = a.id and s.read_at between p_t - interval '6 hours' and p_t + interval '6 hours')
+    on conflict do nothing;
   end if;
 end $$;
 

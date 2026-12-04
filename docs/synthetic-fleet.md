@@ -49,16 +49,29 @@ every flag written out) and the data never stops.
 - It is a simplified model of the A7 flow (stages, places, bays), not the app's own commands; the simulator writes no audit entries of its own, the
   tables' audit triggers do.
 
-### Loading it
+### Events only, on the units already there (the usual way)
 
-1. `supabase/reset-demo.sql` clears the synthetic site (real sites are never touched; people, settings, codes and
-   the audit log stay). Skip it for a new, empty project.
-2. `pnpm seed:sql --admin you@example.com --units 110 --days 120 --realistic --lean > seed.sql`, paste into the SQL
-   editor. It loads units, bays and places, then runs 24 `demo_simulate` lines for the history (a few seconds each;
-   run a few at a time if the editor times out), then schedules `demo-tick` every 5 minutes when pg_cron is enabled
-   (Database, Extensions, pg_cron). Without pg_cron, run `select demo_tick();` yourself, or enable it later and run the
-   `cron.schedule` line printed by the seed.
-3. `supabase/check-migrations.sql` row 38 shows the migration is in.
+Ope, 4 Dec 2026: no new units, only events. The simulator never creates units, bays or places; it works on the ones
+the demo site already has, whatever their models (an unknown model uses the default failure rate).
+
+1. Run migrations `20261205000001_demo_sim.sql` and `20261205000002_demo_backfill.sql`. Row 38 and 39 of
+   `supabase/check-migrations.sql` show they are in.
+2. Optional: `select demo_clear_events();` removes the site's older events (flags, stages, places, ETAs, SMU readings and
+   the copied work orders) and keeps the units, bays and places. Skip it to keep the history that is there: the
+   simulator only gives a unit a new event where that unit has no other flag, so it carries on after the last one.
+3. `select demo_backfill(120);` fills 120 days back from now. Every run stops by itself after 25 seconds (the SQL editor
+   times out near a minute) and says "Not done: about N days still to fill. Run it again." until it says "Caught up."
+4. Steady updates: enable pg_cron (Database, Extensions) and run once
+   `select cron.schedule('demo-tick', '*/5 * * * *', 'select demo_tick()');`
+5. More or fewer events: `update demo_sim_state set rate = 2;` doubles the failure rate (0.1 to 10). The default 1 gives
+   about 7 unscheduled stops a day per 40 haul trucks, plus PMs, with quiet and busy days.
+
+### Loading a whole new fleet (new project)
+
+`supabase/reset-demo.sql` clears the synthetic site (units too). Then
+`pnpm seed:sql --admin you@example.com --units 110 --days 120 --realistic --lean > seed.sql` loads units, bays and places
+and runs 24 `demo_simulate` lines for the history. These are not time-limited, so use `select demo_backfill(120);`
+instead of those lines if the editor times out.
 
 Phase 3 data (components, oil, work orders) is not part of the lean seed; the full seed without `--lean` still has them
 but is large and does not move.
