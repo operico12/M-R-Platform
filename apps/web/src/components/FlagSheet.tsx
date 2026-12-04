@@ -42,6 +42,7 @@ import {
   type ReleaseDetails,
   type Stage,
 } from '@mr/core';
+import { placesByArea } from '@mr/core';
 import { flagText, liveSuggestion, suggestCodes, workOrderIndex, type Ranked, PLANT_SYSTEMS, classifyAsMaintenance, classifyNotAStop, resumeAfter } from '@mr/core';
 import { useMemo, useState } from 'react';
 import { fmtHours, fromLocalInput, hoursSince, locationLabel, siteTime, stageLabel, toLocalInput } from '../format';
@@ -274,7 +275,7 @@ function FlagDownForm({ asset, onDone }: { asset: Asset; onDone: () => void }) {
   const [earlier, setEarlier] = useState(false);
   const [start, setStart] = useState(() => toLocalInput(new Date().toISOString(), tz));
   const [locKind, setLocKind] = useState<LocationKind>('field');
-  const [fieldLoc, setFieldLoc] = useState(app.ds.fieldLocations[0]!);
+  const [fieldLoc, setFieldLoc] = useState(app.ds.fieldLocations[0] ?? '');
   const [lineId, setLineId] = useState('');
   const [override, setOverride] = useState('');
   const [etaH, setEtaH] = useState<number | null>(null);
@@ -374,9 +375,7 @@ function FlagDownForm({ asset, onDone }: { asset: Asset; onDone: () => void }) {
       {!plant && locKind === 'field' && (
         <label className="field">
           <span>Field location</span>
-          <select value={fieldLoc} onChange={(e) => setFieldLoc(e.target.value)}>
-            {app.ds.fieldLocations.map((f) => <option key={f}>{f}</option>)}
-          </select>
+          <PlaceSelect value={fieldLoc} onChange={setFieldLoc} />
         </label>
       )}
       {!plant && locKind === 'shop_line' && (
@@ -685,11 +684,23 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
   );
 }
 
+/** Open places grouped by area (docs/places.md). Falls back to the plain names if there are no places. */
+function PlaceSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const app = useApp();
+  const groups = placesByArea(app.ds.places);
+  if (!groups.length) return <select value={value} onChange={(e) => onChange(e.target.value)}>{app.ds.fieldLocations.map((f) => <option key={f}>{f}</option>)}</select>;
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {groups.map((g) => <optgroup key={g.area} label={g.area}>{g.places.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}</optgroup>)}
+    </select>
+  );
+}
+
 function MovePanel({ asset, flag, setR, done }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; done: () => void }) {
   const app = useApp();
   const [kind, setKind] = useState<LocationKind>('towing');
   const [lineId, setLineId] = useState('');
-  const [fieldLoc, setFieldLoc] = useState(app.ds.fieldLocations[0]!);
+  const [fieldLoc, setFieldLoc] = useState(app.ds.fieldLocations[0] ?? '');
   const [reason, setReason] = useState('');
   const [override, setOverride] = useState('');
   const lines = useFreeLines(asset);
@@ -703,7 +714,7 @@ function MovePanel({ asset, flag, setR, done }: { asset: Asset; flag: DownFlag; 
       </div>
       {kind === 'field' && (
         <label className="field"><span>Field location</span>
-          <select value={fieldLoc} onChange={(e) => setFieldLoc(e.target.value)}>{app.ds.fieldLocations.map((f) => <option key={f}>{f}</option>)}</select>
+          <PlaceSelect value={fieldLoc} onChange={setFieldLoc} />
         </label>
       )}
       {kind === 'shop_line' && <LinePicker lines={lines} value={lineId} onChange={setLineId} override={override} setOverride={setOverride} />}

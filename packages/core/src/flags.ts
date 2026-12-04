@@ -435,6 +435,7 @@ export function moveLocation(ctx: FlagContext, flag: DownFlag, input: LocationIn
   const errs: string[] = [];
   const sameLine = from.kind === 'shop_line' && input.kind === 'shop_line' && from.shopLineId === input.shopLineId;
   if (sameLine) errs.push('The unit is already in that line.');
+  if (from.kind === 'field' && input.kind === 'field' && (from.fieldLocation ?? '').trim().toLowerCase() === (input.fieldLocation ?? '').trim().toLowerCase()) errs.push('The unit is already at that place.');
   if (!moveAllowed(from.kind, input.kind, ctx.asset.assetClass)) errs.push(`Cannot move from ${from.kind} to ${input.kind} (A7 5.2).`);
   if (moveNeedsReason(ctx.rules, from.kind, input.kind) && !input.reason) errs.push('This move needs a reason.');
   if (ms(at) < ms(from.start)) errs.push('The move cannot be before the unit arrived where it is.');
