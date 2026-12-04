@@ -62,3 +62,8 @@ Replaces the icon bar and pop-out. One sidebar, always open on a computer:
 - Groups and pages are unchanged (`menu.ts`).
 
 **Pinned and Recent removed (Ope, 4 Dec 2026).** The sidebar lists the groups only; there are no stars. The pin and recent helpers stay in `menu.ts` unused.
+
+## Accordion and close (Ope, 4 Dec 2026, after a Grafana sidebar example)
+
+- Each group is one row (icon, name, chevron) that opens or folds its pages; the group of the open page opens by itself, and which are open is kept on the device. A group row is bold while the open page is inside it, and a red dot shows on a folded group with something waiting.
+- The × at the top closes the sidebar to a thin strip with a ☰ button; ☰ opens it again. Kept on the device. On a phone the ☰ drawer is used as before.

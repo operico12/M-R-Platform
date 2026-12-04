@@ -90,9 +90,10 @@ const PageIcon = ({ p }: { p: MenuPage }) => <svg className="sb-ico" width="18" 
 
 export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, onTheme, hidden = [] }: MenuProps) {
   const current = pageForRoute(hash);
-  const [shut, setShut] = useStored<string[]>('mr.menu.shut', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []));
+  const [open, setOpen] = useStored<string[]>('mr.menu.open', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []));
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [docked, setDocked] = useStored<boolean>('mr.menu.docked', (v) => (typeof v === 'boolean' ? v : true));
   const [drawer, setDrawer] = useState(false);
   const [you, setYou] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -101,6 +102,7 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
   useEffect(() => {
     if (!current) return;
     setDrawer(false);
+    if (!open.includes(current.group)) setOpen([...open, current.group]);
   }, [current?.href]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "/" and Ctrl or Cmd + K jump to the search, unless someone is typing (the calculator finder moved to Ctrl + Shift + K).
@@ -121,7 +123,7 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
 
   const results = useMemo(() => searchPages(q), [q]);
   const go = (href: string) => { window.location.hash = href; setQ(''); setDrawer(false); };
-  const toggle = (id: string) => setShut(shut.includes(id) ? shut.filter((x) => x !== id) : [...shut, id]);
+  const toggle = (id: string) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
 
   const row = (p: MenuPage, showGroup = false) => {
     const n = counts[p.href] ?? 0;
@@ -139,13 +141,14 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
   const alerts = counts['#/alerts'] ?? 0;
 
   return (
-    <nav className={`menu${drawer ? ' menu--open' : ''}`} aria-label="Main">
+    <nav className={`menu${drawer ? ' menu--open' : ''}${docked ? '' : ' menu--undocked'}`} aria-label="Main">
+      {!docked && <button type="button" className="sb-reopen" aria-label="Open the menu" title="Open the menu" onClick={() => setDocked(true)}><Svg>{MENU_ICON}</Svg></button>}
       <div className="sb-bar">
         <button type="button" className="sb-burger" aria-expanded={drawer} aria-label="Menu" onClick={() => setDrawer(!drawer)}><Svg>{MENU_ICON}</Svg></button>
         <span className="sb-mark">M&amp;R</span>
       </div>
       <div className="sb-body">
-        <div className="sb-top">{top}</div>
+        <div className="sb-top"><div className="sb-top-in">{top}</div><button type="button" className="sb-close" aria-label="Close the menu" title="Close the menu" onClick={() => setDocked(false)}><Svg><path d="M6 6l12 12M18 6L6 18" /></Svg></button></div>
         <div className="sb-find">
           <label className="menu-search">
             <Svg>{SEARCH}</Svg>
@@ -168,14 +171,18 @@ export function Menu({ hash, storeKey, counts, countLabel, top, account, theme, 
               {MENU_GROUPS.map((g) => {
                 const pages = MENU_PAGES.filter((p) => p.group === g.id && !hidden.includes(p.href));
                 if (!pages.length) return null;
-                const isShut = shut.includes(g.id);
+                const isOpen = open.includes(g.id);
+                const here = current?.group === g.id;
                 const waiting = pages.reduce((n, p) => n + (counts[p.href] ?? 0), 0);
                 return (
-                  <section key={g.id}>
-                    <h2 className="menu-head"><button type="button" className="sb-head" aria-expanded={!isShut} onClick={() => toggle(g.id)}>
-                      <span>{g.label}</span>{isShut && waiting > 0 && <span className="menu-dot" aria-label={`${waiting} waiting`} />}<Svg>{isShut ? <path d="M9 6l6 6-6 6" /> : CHEV}</Svg>
-                    </button></h2>
-                    {!isShut && <ul className="menu-list">{pages.map((p) => row(p))}</ul>}
+                  <section key={g.id} className="sb-group">
+                    <button type="button" className={`sb-gh${here ? ' sb-gh--here' : ''}`} aria-expanded={isOpen} onClick={() => toggle(g.id)}>
+                      <Svg>{ICONS[g.id]}</Svg>
+                      <span className="sb-label">{g.label}</span>
+                      {!isOpen && waiting > 0 && <span className="menu-dot" aria-label={`${waiting} waiting`} />}
+                      <Svg>{isOpen ? CHEV : <path d="M9 6l6 6-6 6" />}</Svg>
+                    </button>
+                    {isOpen && <ul className="menu-list sb-sub">{pages.map((p) => row(p))}</ul>}
                   </section>
                 );
               })}

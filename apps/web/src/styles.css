@@ -658,3 +658,24 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .reliab-tabs .chip { flex-shrink: 0; }
 
 .range-select { min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); font-weight: 600; }
+
+/* Sidebar groups as an accordion (docs/menu.md) */
+.sb-top { display: flex; align-items: flex-start; gap: 4px; }
+.sb-top-in { flex: 1; min-width: 0; }
+.sb-close { width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.sb-close:hover { background: var(--surface); }
+.sb-group { margin-bottom: 2px; }
+.sb-gh { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 14px; cursor: pointer; text-align: left; }
+.sb-gh:hover { background: var(--surface); }
+.sb-gh--here { font-weight: 600; color: var(--brand); }
+.sb-gh svg:last-child { margin-left: auto; width: 16px; height: 16px; color: var(--text-2); }
+.sb-gh .menu-dot { margin-left: auto; margin-right: -6px; }
+.sb-sub { margin: 2px 0 6px 18px; padding-left: 8px; border-left: 1px solid var(--border); }
+.sb-reopen { display: none; }
+@media (min-width: 901px) {
+  .menu--undocked { width: 48px; }
+  .menu--undocked .sb-body { display: none; }
+  .menu--undocked .sb-reopen { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
+  .menu--undocked .sb-reopen:hover { background: var(--surface); }
+}
+@media (max-width: 900px) { .sb-close { display: none; } }
