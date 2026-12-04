@@ -81,4 +81,6 @@ union all
 select 39, '20261205000002_demo_backfill.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_backfill'), 'function demo_backfill'
 union all
 select 40, '20261205000003_demo_touch.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_touch'), 'function demo_touch'
+union all
+select 41, '20261206000001_statement_timeout.sql', exists(select 1 from pg_db_role_setting r join pg_roles o on o.oid = r.setrole where o.rolname = 'authenticated' and r.setconfig::text like '%statement_timeout%'), 'authenticated statement_timeout'
 order by 1;
