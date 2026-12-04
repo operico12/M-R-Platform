@@ -27,7 +27,52 @@ export interface SynthOptions {
   /** End of the generated history; the last few flags are left open here. */
   end?: string;
   timeZone?: string;
+  /**
+   * A fuller mine for the demo (docs/synthetic-fleet.md): several machine types and models, a heavy equipment shop,
+   * more places, and a different number of failures each day (quiet days, busy days). Off by default so the
+   * original 40 haul trucks, and every test built on them, stay the same.
+   */
+  realistic?: boolean;
 }
+
+interface ModelSpec { fleet: string; prefix: string; serial: string; mtbf: number; pmH: number; share: number }
+/** Machine types and models of the realistic fleet. `share` is the part of the fleet (of 100). */
+export const MODEL_SPECS: Record<string, ModelSpec> = {
+  '793F': { fleet: 'Haul trucks', prefix: 'HT', serial: 'SSP', mtbf: 130, pmH: 8, share: 22 },
+  '797F': { fleet: 'Haul trucks', prefix: 'HT', serial: 'LAJ', mtbf: 110, pmH: 10, share: 14 },
+  '789D': { fleet: 'Haul trucks', prefix: 'HT', serial: 'KJC', mtbf: 125, pmH: 7, share: 8 },
+  '994K': { fleet: 'Loaders', prefix: 'LD', serial: 'GBM', mtbf: 95, pmH: 9, share: 6 },
+  '992K': { fleet: 'Loaders', prefix: 'LD', serial: 'JRT', mtbf: 105, pmH: 7, share: 6 },
+  PC5500: { fleet: 'Excavators', prefix: 'EX', serial: 'KMT', mtbf: 90, pmH: 10, share: 8 },
+  EX3600: { fleet: 'Excavators', prefix: 'EX', serial: 'HIT', mtbf: 100, pmH: 8, share: 6 },
+  D10T: { fleet: 'Dozers', prefix: 'DZ', serial: 'DTN', mtbf: 100, pmH: 6, share: 8 },
+  D11T: { fleet: 'Dozers', prefix: 'DZ', serial: 'DXL', mtbf: 115, pmH: 7, share: 5 },
+  '24M': { fleet: 'Graders', prefix: 'GR', serial: 'GMH', mtbf: 160, pmH: 4, share: 5 },
+  '777G': { fleet: 'Water trucks', prefix: 'WT', serial: 'WTG', mtbf: 150, pmH: 4, share: 6 },
+  'PV-271': { fleet: 'Drills', prefix: 'DR', serial: 'PVD', mtbf: 90, pmH: 8, share: 6 },
+};
+export const HAUL_MODELS = ['793F', '797F', '789D'];
+
+/** More places for the realistic mine: pits, benches, ramps, roads, dumps, plant pads, fuel, wash and park-up. */
+export const REALISTIC_PLACE_DEFS: Array<Pick<Place, 'name' | 'kind' | 'area' | 'description'>> = [
+  { name: 'Pit 1 north', kind: 'pit', area: 'North pit' }, { name: 'Pit 1 south', kind: 'pit', area: 'North pit' },
+  { name: 'Pit 2 north ramp', kind: 'ramp', area: 'North pit', description: 'Ramp out of pit 2' },
+  { name: 'Pit 1 ramp', kind: 'ramp', area: 'North pit' },
+  { name: 'Bench 1510', kind: 'bench', area: 'North pit' }, { name: 'Bench 1540', kind: 'bench', area: 'North pit' },
+  { name: 'Pit 2 south', kind: 'pit', area: 'South pit' }, { name: 'Pit 3 east', kind: 'pit', area: 'South pit' },
+  { name: 'Bench 1450', kind: 'bench', area: 'South pit' }, { name: 'Bench 1480', kind: 'bench', area: 'South pit' },
+  { name: 'Bench 1420', kind: 'bench', area: 'South pit' }, { name: 'Pit 3 ramp', kind: 'ramp', area: 'South pit' },
+  { name: 'Main haul road', kind: 'haul_road', area: 'Roads' }, { name: 'North haul road', kind: 'haul_road', area: 'Roads' },
+  { name: 'Service road', kind: 'haul_road', area: 'Roads' }, { name: 'Ramp junction', kind: 'haul_road', area: 'Roads' },
+  { name: 'Waste dump 3', kind: 'dump', area: 'Dumps' }, { name: 'Waste dump 1', kind: 'dump', area: 'Dumps' },
+  { name: 'Low grade stockpile', kind: 'dump', area: 'Dumps' },
+  { name: 'ROM pad', kind: 'rom_pad', area: 'Plant' }, { name: 'Crusher pad', kind: 'crusher', area: 'Plant' },
+  { name: 'Crusher feed', kind: 'crusher', area: 'Plant' },
+  { name: 'Fuel bay', kind: 'fuel', area: 'Services', description: 'Fast fuel, two lanes' },
+  { name: 'Wash bay', kind: 'wash', area: 'Services' },
+  { name: 'Park-up A', kind: 'park_up', area: 'Services' }, { name: 'Park-up B', kind: 'park_up', area: 'Services' },
+  { name: 'Shop yard laydown', kind: 'yard', area: 'Services' },
+];
 
 export interface Dataset {
   tenantId: string;
@@ -122,7 +167,36 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
   const siteId = 'site-demo';
   const calendar = twelveHourCalendar(tz);
 
-  const assets: Asset[] = Array.from({ length: nUnits }, (_, i) => {
+  const spec = (a: Asset): ModelSpec => MODEL_SPECS[a.model] ?? MODEL_SPECS['793F']!;
+  const placeDefs = opts.realistic ? REALISTIC_PLACE_DEFS : FIELD_PLACE_DEFS;
+  const fieldNames = placeDefs.map((x) => x.name);
+  /** Models in order, shares turned into whole counts that add up to the unit count. */
+  const modelCounts = (): Array<[string, number]> => {
+    const entries = Object.entries(MODEL_SPECS);
+    const total = entries.reduce((n, [, m]) => n + m.share, 0);
+    const counts = entries.map(([k, m]) => [k, Math.floor((nUnits * m.share) / total)] as [string, number]);
+    let left = nUnits - counts.reduce((n, [, c]) => n + c, 0);
+    for (let i = 0; left > 0; i = (i + 1) % counts.length, left--) counts[i]![1]++;
+    return counts.filter(([, c]) => c > 0);
+  };
+  const realisticAssets = (): Asset[] => {
+    const next = new Map<string, number>();
+    const out: Asset[] = [];
+    for (const [model, count] of modelCounts()) {
+      const m = MODEL_SPECS[model]!;
+      for (let k = 0; k < count; k++) {
+        const n = (next.get(m.prefix) ?? (m.prefix === 'HT' ? 100 : 0)) + 1;
+        next.set(m.prefix, n);
+        const num = m.prefix === 'HT' ? n : n + 100;
+        out.push({
+          id: `${m.prefix.toLowerCase()}${num}`, tenantId, siteId, unitNumber: `${m.prefix}${num}`, fleet: m.fleet, model, assetClass: 'mobile',
+          serial: `${m.serial}${String(10000 + out.length * 37).padStart(5, '0')}`, externalAssetId: `${m.prefix}${num}`,
+        });
+      }
+    }
+    return out;
+  };
+  const assets: Asset[] = opts.realistic ? realisticAssets() : Array.from({ length: nUnits }, (_, i) => {
     const big = i >= nUnits * 0.7;
     const num = (big ? 200 : 100) + (big ? i - Math.floor(nUnits * 0.7) + 1 : i + 1);
     return {
@@ -144,12 +218,46 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     { id: 'weld-bay', siteId, shop: 'Truck shop', name: 'Weld bay', lineType: 'weld', capacity: 1, fits: [] },
     { id: 'wash-pad', siteId, shop: 'Truck shop', name: 'Wash pad', lineType: 'wash', capacity: 2, fits: [] },
   ];
-  const generalLines = shopLines.filter((l) => l.lineType === 'general').map((l) => l.id);
+  if (opts.realistic) {
+    const haul = HAUL_MODELS;
+    const heavy = Object.keys(MODEL_SPECS).filter((m) => !HAUL_MODELS.includes(m));
+    for (const l of shopLines) l.fits = haul;
+    shopLines.push(
+      ...[7, 8, 9, 10].map((n) => ({ id: `line-${n}`, siteId, shop: 'Truck shop', number: n, lineType: 'general' as const, capacity: 1, fits: haul })),
+      ...[1, 2, 3, 4, 5, 6].map((n) => ({ id: `he-${n}`, siteId, shop: 'Heavy equipment shop', name: `HE ${n}`, lineType: 'general' as const, capacity: 1, fits: heavy })),
+      { id: 'he-pm', siteId, shop: 'Heavy equipment shop', name: 'PM bay', lineType: 'pm' as const, capacity: 1, fits: heavy },
+      { id: 'he-tyre', siteId, shop: 'Heavy equipment shop', name: 'Tyre bay', lineType: 'tyre' as const, capacity: 1, fits: heavy },
+      { id: 'he-weld', siteId, shop: 'Heavy equipment shop', name: 'Weld bay', lineType: 'weld' as const, capacity: 1, fits: heavy },
+      { id: 'he-lube', siteId, shop: 'Heavy equipment shop', name: 'Lube bay', lineType: 'lube' as const, capacity: 1, fits: heavy },
+      { id: 'he-wash', siteId, shop: 'Heavy equipment shop', name: 'Wash pad', lineType: 'wash' as const, capacity: 2, fits: [] },
+    );
+  }
+  const isHaul = (a: Asset) => a.fleet === 'Haul trucks';
+  const generalFor = (a: Asset) => shopLines.filter((l) => l.lineType === 'general' && (!opts.realistic || (isHaul(a) ? l.shop === 'Truck shop' : l.shop !== 'Truck shop'))).map((l) => l.id);
+  const generalLines = generalFor(assets[0]!);
 
   const closures: ShopLineClosure[] = [
     { lineId: 'line-3', start: toIso(start + 20 * 24 * HOUR_MS), end: toIso(start + 20 * 24 * HOUR_MS + 10 * HOUR_MS), reason: 'Crane inspection' },
+    ...(opts.realistic ? [{ lineId: 'he-2', start: toIso(start + 45 * 24 * HOUR_MS), end: toIso(start + 45 * 24 * HOUR_MS + 16 * HOUR_MS), reason: 'Floor repair' }] : []),
   ];
 
+  // A different number of failures each day: some quiet days, some busy ones, the same for every unit on that day.
+  const DAY_MAX = 2.4;
+  const DAY_MEAN = 1.095;
+  const dayRng = rng(seed + 7919);
+  const dayRand = () => dayRng();
+  const dayFactors = new Map<number, number>();
+  const dayFactor = (t: number): number => {
+    const day = Math.floor(ms(DateTime.fromMillis(t, { zone: tz }).startOf('day').toISO()!) / HOUR_MS / 24);
+    let f = dayFactors.get(day);
+    if (f === undefined) {
+      const g = rng(seed * 31 + day);
+      const u = g();
+      f = u < 0.15 ? 0.3 : u > 0.85 ? 1.8 + g() * 0.6 : 0.8 + g() * 0.5;
+      dayFactors.set(day, f);
+    }
+    return f;
+  };
   const flags: DownFlag[] = [];
   const bookings = new Map<string, Array<[number, number]>>();
   const smu: SmuReading[] = [];
@@ -169,7 +277,7 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
   for (const a of assets) {
     // Per-unit reliability: a few bad actors fail much more often.
     const badActor = r() < 0.12;
-    const mtbfOp = (a.model === '797F' ? 110 : 130) / (badActor ? 2.5 : 1);
+    const mtbfOp = (opts.realistic ? spec(a).mtbf * (isHaul(a) ? 1 : 1.5) : a.model === '797F' ? 110 : 130) / (badActor ? 2.5 : 1);
     const utilisation = 0.78 + r() * 0.14; // share of available time operating
     const smuStart = 8000 + Math.floor(r() * 40000);
     let smuNow = smuStart;
@@ -181,7 +289,8 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     const unitEnd = a.id === parkedUnit.id ? parkedFrom : end;
     while (t < unitEnd) {
       // Operating until the next failure or PM.
-      const opToFailure = exp(mtbfOp);
+      // Realistic: draw failures faster than the real rate, then keep each with the chance that day allows (thinning).
+      const opToFailure = exp(opts.realistic ? mtbfOp * DAY_MEAN / DAY_MAX : mtbfOp);
       const opToPm = nextPmSmu - smuNow;
       const op = Math.min(opToFailure, opToPm);
       const calendarGap = op / utilisation;
@@ -190,8 +299,13 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
       smuNow += op;
 
       const isPm = opToPm <= opToFailure;
+      if (opts.realistic && !isPm && dayRand() > dayFactor(eventStart) / DAY_MAX) { t = eventStart; continue; }
       const flag = isPm ? pmFlag(a, eventStart) : failureFlag(a, eventStart);
-      if (flag.length === 0) break;
+      if (flag.length === 0) {
+        // Realistic: a stop that found no bay in time is skipped and the unit carries on; otherwise the history ends here.
+        if (opts.realistic && eventStart < unitEnd) { t = eventStart + 12 * HOUR_MS; continue; }
+        break;
+      }
       for (const f of flag) {
         flags.push(f);
         downs.push([ms(f.start), f.end ? ms(f.end) : end]);
@@ -251,8 +365,10 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     const closed = closures.some((c) => c.lineId === lineId && ms(c.start) < to && from < (c.end ? ms(c.end) : Infinity));
     return busy < cap && !closed;
   }
-  function reserveLine(candidates: string[], arrival: number, dur: number): { lineId: string; at: number } {
+  // In the realistic mine a unit does not queue for weeks: past `maxWait` the stop is skipped (null).
+  function reserveLine(candidates: string[], arrival: number, dur: number, maxWait = Infinity): { lineId: string; at: number } | null {
     for (let at = arrival; ; at += 15 * 60_000) {
+      if (at - arrival > maxWait) return null;
       const free = candidates.filter((c) => lineFreeFor(c, at, dur));
       if (free.length) {
         const lineId = pick(free);
@@ -265,7 +381,7 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
   }
 
   function pmFlag(a: Asset, due: number): DownFlag[] {
-    const planned = a.model === '797F' ? 10 : 8;
+    const planned = opts.realistic ? spec(a).pmH : a.model === '797F' ? 10 : 8;
     const wo = `PM-${Math.floor(100000 + r() * 899999)}`;
     const actual = planned * (0.8 + r() * 0.35);
     const overrun = r() < 0.15;
@@ -273,7 +389,8 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     const extra = logn(SYSTEMS[sys]!.repairH * 0.8);
     const dur = (overrun ? planned + extra : actual) * HOUR_MS + 30 * 60_000;
     // PMs are planned: they start when the PM line (or a general line) is free.
-    const booked = reserveLine(['line-6', ...generalLines], due, dur);
+    const booked = reserveLine([opts.realistic && !isHaul(a) ? 'he-pm' : 'line-6', ...generalFor(a)], due, dur, opts.realistic ? 72 * HOUR_MS : Infinity);
+    if (!booked) return [];
     const s = round5(booked.at);
     if (s >= end) return [];
     const line = booked.lineId;
@@ -334,7 +451,7 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     // Minor stop: under 15 minutes, fixed on the spot by the operator or a field crew.
     if (r() < 0.06) {
       const e = s + (5 + Math.floor(r() * 2) * 5) * 60_000;
-      const fl = pick(FIELD_LOCATIONS);
+      const fl = pick(fieldNames);
       f.stages = [stage('in_repair', s, e)];
       f.locations = [loc('field', s, e, { fieldLocation: fl })];
       f.release = releaseFor(sys, wo, 'operator');
@@ -353,7 +470,7 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     const fieldFix = field && r() < (sys === 'Tyres' || sys === 'Electrical' ? 0.55 : 0.25);
     const repairH = logn(def.repairH);
     if (field) {
-      const fl = pick(FIELD_LOCATIONS);
+      const fl = pick(fieldNames);
       const fs = t;
       add('waiting_crew', logn(0.6, 0.5));
       add('in_repair', fieldFix ? repairH : logn(0.7, 0.4));
@@ -377,8 +494,11 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
       const other = !parts && !labour && r() < 0.05 ? logn(2, 0.6) : 0;
       const ready = logn(0.4, 0.5);
       const inLineH = repairH + parts + labour + other + ready + 0.5;
-      const candidates = sys === 'Tyres' ? ['tyre-bay'] : sys === 'Frame and body' ? ['weld-bay', ...generalLines] : generalLines;
-      const booked = reserveLine(candidates, t, inLineH * HOUR_MS);
+      const heavy = !!opts.realistic && !isHaul(a);
+      const gen = generalFor(a);
+      const candidates = sys === 'Tyres' ? [heavy ? 'he-tyre' : 'tyre-bay'] : sys === 'Frame and body' ? [heavy ? 'he-weld' : 'weld-bay', ...gen] : gen;
+      const booked = reserveLine(candidates, t, inLineH * HOUR_MS, opts.realistic ? 48 * HOUR_MS : Infinity);
+      if (!booked) return [];
       const ys = t;
       if (booked.at > t) {
         const e = round5(booked.at);
@@ -489,7 +609,7 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     }
   }
   // The next PM for each haul truck: due in the next two weeks, a few already overdue.
-  for (const a of assets.filter((x) => x.fleet === 'Haul trucks')) {
+  for (const a of assets.filter((x) => opts.realistic || x.fleet === 'Haul trucks')) {
     const due = dayStart(end + (Math.floor(q() * 17) - 3) * DAY);
     const number = `PM-${Math.floor(300000 + q() * 699999)}`;
     woFor(a, number, {
@@ -513,8 +633,8 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     lifecycle,
     shopLines,
     closures,
-    fieldLocations: FIELD_LOCATIONS,
-    places: FIELD_PLACE_DEFS.map((x, i) => ({ id: `place-${i + 1}`, siteId, ...x })),
+    fieldLocations: fieldNames,
+    places: placeDefs.map((x, i) => ({ id: `place-${i + 1}`, siteId, ...x })),
     flags,
     workOrders,
     smu: smu.sort((a, b) => ms(a.at) - ms(b.at)),
