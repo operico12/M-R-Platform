@@ -48,3 +48,13 @@ Failure events per component (`release.component`, "Not recorded" when none) wit
 - Filter bar: one date-range dropdown (Last 7 / 28 / 90 days, or Choose dates…), Equipment type (the unit's fleet: haul trucks, dozers, graders…), Model, Unit, Type, System, Component, then "More filters" for the rest (open while any of them is in use). Active filters show as removable chips.
 - KPI tiles always show; MTBF carries its unit.
 - Three sections: Summary (horizontal top-10 Pareto with share, where the time goes, by week), Reliability (trends, levels, heatmap, failure modes, top 10, bad actors, repeats, coding), Events (search, 25 a page, click a row to open the event, CSV of all).
+
+## All charts at a glance (4 Dec 2026)
+
+Ope asked to see all the reliability charts at once. On the Reliability tab the Chart list sits right after the date range
+in the filter bar. "All charts at a glance" (the default) shows every view in a two-column grid, each in its own card that
+scrolls inside itself, with an Open link; picking one chart in the list shows it full size, with a "Show all charts" link
+to go back. The charts follow the same filters as the rest of the page.
+
+History of all units: the Last 7 days, 30 days, 90 days and 1 year chips are now one Range list beside Search. Choosing
+"Choose dates..." shows the From and To boxes. A named range is worked out again from now each time the page opens.

@@ -12,29 +12,46 @@ import { fmtHours, fmtPct, siteTime } from '../format';
 import { HeatmapView, LevelsView, ModesView, TopTen, TrendsView } from './AnalysisViews';
 import { useApp } from '../store';
 
-type View = 'trends' | 'jack' | 'jackother' | 'pareto' | 'heat' | 'modes' | 'top' | 'actors' | 'repeats' | 'coding';
-const VIEWS: Array<[View, string]> = [['trends', 'Trends'], ['jack', 'Jack-knife'], ['pareto', 'Pareto levels'], ['heat', 'Heatmap'], ['modes', 'Failure modes'], ['top', 'Top 10'], ['actors', 'Bad actors'], ['repeats', 'Repeat failures'], ['coding', 'Coding quality'], ['jackother', 'Jack-knife by unit or mode']];
+export type View = 'all' | 'trends' | 'jack' | 'jackother' | 'pareto' | 'heat' | 'modes' | 'top' | 'actors' | 'repeats' | 'coding';
+export const VIEWS: Array<[View, string]> = [['all', 'All charts at a glance'], ['trends', 'Trends'], ['jack', 'Jack-knife'], ['pareto', 'Pareto levels'], ['heat', 'Heatmap'], ['modes', 'Failure modes'], ['top', 'Top 10'], ['actors', 'Bad actors'], ['repeats', 'Repeat failures'], ['coding', 'Coding quality'], ['jackother', 'Jack-knife by unit or mode']];
 const ZONE_COLOR: Record<JackKnifeZone, string> = { acute_chronic: 'var(--down)', chronic: 'var(--sched)', acute: 'var(--brand)', within: 'var(--stale)' };
 const GROUPS: Array<[ParetoKey, string]> = [['system', 'System'], ['component', 'Component'], ['failure_mode', 'Failure mode'], ['unit', 'Unit']];
 
-export function ReliabilityViews({ a, onUnit, onSystem, onCell }: { a: FilteredAnalysis; onUnit: (id: string) => void; onSystem: (s: string) => void; onCell: (unitId: string, system: string) => void }) {
-  const [view, setView] = useState<View>('trends');
+export function ReliabilityViews({ a, view, onView, onUnit, onSystem, onCell }: { a: FilteredAnalysis; view: View; onView: (v: View) => void; onUnit: (id: string) => void; onSystem: (s: string) => void; onCell: (unitId: string, system: string) => void }) {
+  const render = (v: View) => (
+    v === 'trends' ? <TrendsView a={a} />
+    : v === 'jack' ? <LevelsView a={a} mode="jack" />
+    : v === 'pareto' ? <LevelsView a={a} mode="pareto" />
+    : v === 'heat' ? <HeatmapView a={a} onCell={onCell} />
+    : v === 'modes' ? <ModesView a={a} />
+    : v === 'top' ? <TopTen a={a} />
+    : v === 'jackother' ? <JackKnife a={a} onSystem={onSystem} />
+    : v === 'actors' ? <Actors a={a} onUnit={onUnit} />
+    : v === 'repeats' ? <Repeats a={a} />
+    : v === 'coding' ? <Coding a={a} /> : null
+  );
+  if (view === 'all') {
+    return (
+      <section aria-label="Reliability charts">
+        <h3 style={{ margin: '0 0 8px' }}>Reliability <span className="muted small">all charts for the filter above; pick one in the Chart list to see it full size</span></h3>
+        <div className="reliab-glance">
+          {VIEWS.filter(([k]) => k !== 'all').map(([k, l]) => (
+            <section key={k} className="card reliab-cell" aria-label={l}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <h4 style={{ margin: 0 }}>{l}</h4>
+                <button type="button" className="linkish small" onClick={() => onView(k)}>Open</button>
+              </div>
+              <div className="reliab-cell-body">{render(k)}</div>
+            </section>
+          ))}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="card">
-      <div className="stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0 }}>Reliability</h3>
-        <div className="reliab-tabs">{VIEWS.map(([k, l]) => <button key={k} className="chip" aria-pressed={view === k} onClick={() => setView(k)} style={{ minHeight: 40 }}>{l}</button>)}</div>
-      </div>
-      {view === 'trends' && <TrendsView a={a} />}
-      {view === 'jack' && <LevelsView a={a} mode="jack" />}
-      {view === 'pareto' && <LevelsView a={a} mode="pareto" />}
-      {view === 'heat' && <HeatmapView a={a} onCell={onCell} />}
-      {view === 'modes' && <ModesView a={a} />}
-      {view === 'top' && <TopTen a={a} />}
-      {view === 'jackother' && <JackKnife a={a} onSystem={onSystem} />}
-      {view === 'actors' && <Actors a={a} onUnit={onUnit} />}
-      {view === 'repeats' && <Repeats a={a} />}
-      {view === 'coding' && <Coding a={a} />}
+      <h3 style={{ margin: '0 0 8px' }}>Reliability <span className="muted small">{VIEWS.find(([k]) => k === view)?.[1]}</span> <button type="button" className="linkish small" onClick={() => onView('all')}>Show all charts</button></h3>
+      {render(view)}
     </section>
   );
 }

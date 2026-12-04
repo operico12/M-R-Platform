@@ -2,7 +2,7 @@
 // Search, date range, sortable columns, paging and CSV export. The rows come from core; nothing is changed here.
 
 import { EVENT_KIND_LABELS, PAGE_SIZES, eventHistoryCsv, eventHistoryRows, fmtHrs, historyCsv, historyRows, pageOf, searchEventRows, searchRows, siteDay, sortEventRows, sortRows, type HistoryEventKind, type EventSortKey, type HistorySortKey, type SortDir } from '@mr/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fmtHours, fromLocalInput, siteTime, toLocalInput } from '../format';
 import { useApp } from '../store';
 
@@ -155,6 +155,12 @@ function EventsHistory() {
   const tz = app.ds.site.timeZone;
   const [from, setFrom] = useKept('ev_from', () => toLocalInput(new Date(Date.parse(app.now) - 30 * DAY).toISOString(), tz));
   const [to, setTo] = useKept('ev_to', () => toLocalInput(app.now, tz));
+  const [rangeDays, setRangeDays] = useKept('ev_range', () => '30');
+  // A named range always means "back from now", so a kept one is worked out again on opening.
+  useEffect(() => {
+    if (rangeDays !== 'custom') { setFrom(toLocalInput(new Date(Date.parse(app.now) - Number(rangeDays) * DAY).toISOString(), tz)); setTo(toLocalInput(app.now, tz)); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [text, setText] = useKept('ev_text', () => '');
   const [voided, setVoided] = useKept('ev_voided', () => false);
   const [fleet, setFleet] = useKept('ev_fleet', () => '');
@@ -182,21 +188,29 @@ function EventsHistory() {
   const totalDown = shown.filter((r) => r.counted).reduce((t, r) => t + r.downH, 0);
   const reset = () => setPage(1);
   const toggleSort = (key: EventSortKey) => { setSort((x) => (x.key === key ? { key, dir: x.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: ['start', 'end', 'down', 'repair', 'waiting'].includes(key) ? 'desc' : 'asc' })); reset(); };
-  const chip = (label: string, on: boolean, set: () => void) => <button type="button" className="chip" aria-pressed={on} onClick={() => { set(); reset(); }}>{label}</button>;
+  const chip = (label: string, on: boolean, set: () => void) => <button key={label} type="button" className="chip" aria-pressed={on} onClick={() => { set(); reset(); }}>{label}</button>;
   return (
     <>
       <section className="card hist-controls">
         <label className="field hist-search">Search
           <input value={text} onChange={(e) => { setText(e.target.value); reset(); }} placeholder="Unit, model, system, place, work order" />
         </label>
-        <label className="field">From<input type="datetime-local" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} /></label>
-        <label className="field">To<input type="datetime-local" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} /></label>
+        <label className="field">Range
+          <select aria-label="Date range" value={rangeDays} onChange={(e) => {
+            const v = e.target.value; setRangeDays(v);
+            if (v !== 'custom') { setFrom(toLocalInput(new Date(Date.parse(app.now) - Number(v) * DAY).toISOString(), tz)); setTo(toLocalInput(app.now, tz)); reset(); }
+          }}>
+            {RANGES.map((r) => <option key={r.days} value={String(r.days)}>Last {r.label}</option>)}
+            <option value="custom">Choose dates…</option>
+          </select>
+        </label>
+        {rangeDays === 'custom' && <>
+          <label className="field">From<input type="datetime-local" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} /></label>
+          <label className="field">To<input type="datetime-local" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} /></label>
+        </>}
         <button className="btn primary" onClick={() => download(eventHistoryCsv(shown, tz), `unit-history-${siteDay(fromIso ?? app.now, tz)}-to-${siteDay(toIso ?? app.now, tz)}.csv`)} disabled={!shown.length}>Export</button>
       </section>
       {bad && <div className="errors" role="alert"><div>The start date must be before the end date.</div></div>}
-      <div className="chips" aria-label="Range">
-        {RANGES.map((r) => chip(`Last ${r.label}`, false, () => { setFrom(toLocalInput(new Date(Date.parse(app.now) - r.days * DAY).toISOString(), tz)); setTo(toLocalInput(app.now, tz)); }))}
-      </div>
       <div className="row" style={{ flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
         <div className="chips" aria-label="Equipment type">
           {chip('All equipment', fleet === '', () => { setFleet(''); setModel(''); })}

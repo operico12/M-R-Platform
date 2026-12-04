@@ -5,7 +5,7 @@ import { EMPTY_FILTER, STAGE_LABELS, can, analyse, flagDownHours, filterFromQuer
 import { useMemo, useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { FilterBar } from '../components/FilterBar';
-import { ReliabilityViews } from '../components/ReliabilityViews';
+import { ReliabilityViews, VIEWS as RELIAB_VIEWS, type View as ReliabView } from '../components/ReliabilityViews';
 import { fmtHours, fmtNum, fmtPct, siteTime } from '../format';
 import { newHref } from '../improve/describe';
 import { useApp } from '../store';
@@ -25,6 +25,7 @@ export function Analysis({ query }: { query: string }) {
   const [by, setBy] = useState<ParetoKey>('system');
   const [tab, setTabState] = useState(keptTab);
   const setTab = (t: typeof keptTab) => { keptTab = t; setTabState(t); };
+  const [chart, setChart] = useState<ReliabView>('all');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
   const unitName = (id: string) => app.ds.assets.find((a) => a.id === id)?.unitNumber ?? id;
@@ -99,7 +100,13 @@ export function Analysis({ query }: { query: string }) {
         </div>
       </div>
 
-      <FilterBar ds={app.ds} value={filter} onChange={setFilter} matched={`${a.events.length} events matched`} primary={['fleets', 'models', 'units', 'types', 'systems', 'components']} />
+      <FilterBar ds={app.ds} value={filter} onChange={setFilter} matched={`${a.events.length} events matched`} primary={['fleets', 'models', 'units', 'types', 'systems', 'components']}
+        afterDates={tab === 'reliability' ? (
+          <label className="small" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+            <span className="sr-only">Chart</span>
+            <select className="range-select" aria-label="Chart" value={chart} onChange={(e) => setChart(e.target.value as ReliabView)}>{RELIAB_VIEWS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          </label>
+        ) : undefined} />
 
       <div className="grid kpis">
         <Tile label="Physical availability" v={fmtPct(a.kpis.pa)} sub="Selected units and dates" />
@@ -186,7 +193,7 @@ export function Analysis({ query }: { query: string }) {
       )}
 
       {tab === 'reliability' && (
-        <ReliabilityViews a={a} onUnit={(id) => setFilter({ ...filter, units: [id] })} onSystem={(sys) => setFilter({ ...filter, systems: [sys], systemsExclude: false })} onCell={(id, sys) => setFilter({ ...filter, units: [id], systems: [sys], systemsExclude: false })} />
+        <ReliabilityViews a={a} view={chart} onView={setChart} onUnit={(id) => setFilter({ ...filter, units: [id] })} onSystem={(sys) => setFilter({ ...filter, systems: [sys], systemsExclude: false })} onCell={(id, sys) => setFilter({ ...filter, units: [id], systems: [sys], systemsExclude: false })} />
       )}
 
       {tab === 'events' && (

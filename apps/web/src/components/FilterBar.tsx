@@ -30,7 +30,7 @@ export function filterOptions(ds: Dataset): Record<ListKey, { title: string; opt
 
 const PRESETS: Array<[RangePreset, string]> = [['7d', '7 days'], ['28d', '28 days'], ['90d', '90 days']];
 
-export function FilterBar({ ds, value, onChange, matched, extra, primary }: { ds: Dataset; value: AnalyticsFilter; onChange: (f: AnalyticsFilter) => void; matched: ReactNode; extra?: ReactNode; primary?: ListKey[] }) {
+export function FilterBar({ ds, value, onChange, matched, extra, afterDates, primary }: { ds: Dataset; value: AnalyticsFilter; onChange: (f: AnalyticsFilter) => void; matched: ReactNode; extra?: ReactNode; /** Sits right after the date range. */ afterDates?: ReactNode; primary?: ListKey[] }) {
   const opts = filterOptions(ds);
   // With `primary`, the other lists sit under "More filters" (open while any of them is in use).
   const allKeys = Object.keys(opts) as ListKey[];
@@ -103,6 +103,7 @@ export function FilterBar({ ds, value, onChange, matched, extra, primary }: { ds
             <input type="date" aria-label="To" value={range.to} min={range.from} onChange={(e) => e.target.value && set({ range: { from: range.from, to: e.target.value } })} />
           </>
         )}
+        {afterDates}
         {(primary ?? allKeys).map((k) => list(k))}
         {primary && <button className="chip" style={{ minHeight: 40 }} aria-expanded={more || restActive > 0} aria-pressed={restActive > 0} onClick={() => setMore(!more)}>{more || restActive > 0 ? 'Fewer filters' : 'More filters'}{restActive ? ` (${restActive})` : ''}</button>}
         {!primary && (
