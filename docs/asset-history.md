@@ -59,3 +59,10 @@ with the scheduled and unscheduled hours shown). The old place-by-place table is
 - Sort by any column, page 10, 25, 50 or 100, and export every matching row as CSV with the same columns plus equipment type and state.
 - Code: `packages/core/src/event-history.ts`, tests in `test/event-history.test.ts`. Durations are calculated (rule 4). No KPI changes.
 - TV mode is no longer in the menu; it is the 📺 button on the status board.
+
+## Filters as dropdown pills (4 Dec 2026)
+
+The events history filters are dropdown pills with checklists (Equipment type, Model, Type, State), the same style as the
+Analysis filter bar. Several can be ticked in each; none ticked means all. A pill shows its name, the one choice, or
+"Name: 2". Models list only the ticked equipment types' models. The Reset button clears the pills, the search, the voided
+switch and puts the range back to the last 30 days; it shows how many are set and is off when none are.
