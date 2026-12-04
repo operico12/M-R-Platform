@@ -3,6 +3,7 @@
 
 import { EVENT_KIND_LABELS, PAGE_SIZES, eventHistoryCsv, eventHistoryRows, fmtHrs, historyCsv, historyRows, pageOf, searchEventRows, searchRows, siteDay, sortEventRows, sortRows, type HistoryEventKind, type EventSortKey, type HistorySortKey, type SortDir } from '@mr/core';
 import { useEffect, useMemo, useState } from 'react';
+import { PillPick } from '../components/PillPick';
 import { fmtHours, fromLocalInput, siteTime, toLocalInput } from '../format';
 import { useApp } from '../store';
 
@@ -163,10 +164,10 @@ function EventsHistory() {
   }, []);
   const [text, setText] = useKept('ev_text', () => '');
   const [voided, setVoided] = useKept('ev_voided', () => false);
-  const [fleet, setFleet] = useKept('ev_fleet', () => '');
-  const [model, setModel] = useKept('ev_model', () => '');
-  const [kind, setKind] = useKept<'' | HistoryEventKind>('ev_kind', () => '');
-  const [state, setState] = useKept<'' | 'open' | 'released'>('ev_state', () => '');
+  const [fleets, setFleets] = useKept<string[]>('ev_fleets', () => []);
+  const [models, setModels] = useKept<string[]>('ev_models', () => []);
+  const [kinds, setKinds] = useKept<HistoryEventKind[]>('ev_kinds', () => []);
+  const [states, setStates] = useKept<Array<'open' | 'released'>>('ev_states', () => []);
   const [sort, setSort] = useKept<{ key: EventSortKey; dir: SortDir }>('ev_sort', () => ({ key: 'start', dir: 'desc' }));
   const [perPage, setPerPage] = useKept<number>('ev_perPage', () => 25);
   const [page, setPage] = useState(1);
@@ -177,17 +178,22 @@ function EventsHistory() {
     () => (fromIso && toIso && !bad ? eventHistoryRows({ assets: app.ds.assets, flags: app.flags, rules: app.rules, shopLines: app.ds.shopLines, now: app.now }, { from: fromIso, to: toIso, includeVoided: voided }) : []),
     [app.ds.assets, app.ds.shopLines, app.flags, app.rules, app.now, fromIso, toIso, bad, voided],
   );
-  const fleets = useMemo(() => [...new Set(all.map((r) => r.fleet))].sort(), [all]);
-  const models = useMemo(() => [...new Set(all.filter((r) => !fleet || r.fleet === fleet).map((r) => r.model))].sort(), [all, fleet]);
+  const fleetList = useMemo(() => [...new Set(all.map((r) => r.fleet))].sort(), [all]);
+  const modelList = useMemo(() => [...new Set(all.filter((r) => !fleets.length || fleets.includes(r.fleet)).map((r) => r.model))].sort(), [all, fleets]);
   const shown = useMemo(() => {
-    const f = all.filter((r) => (!fleet || r.fleet === fleet) && (!model || r.model === model) && (!kind || r.kind === kind) && (!state || r.state === state));
+    const f = all.filter((r) => (!fleets.length || fleets.includes(r.fleet)) && (!models.length || models.includes(r.model)) && (!kinds.length || kinds.includes(r.kind)) && (!states.length || states.includes(r.state as 'open' | 'released')));
     return sortEventRows(searchEventRows(f, text), sort.key, sort.dir);
-  }, [all, fleet, model, kind, state, text, sort]);
+  }, [all, fleets, models, kinds, states, text, sort]);
+  const nFilters = fleets.length + models.length + kinds.length + states.length + (text.trim() ? 1 : 0) + (voided ? 1 : 0) + (rangeDays !== '30' ? 1 : 0);
+  const resetFilters = () => {
+    setFleets([]); setModels([]); setKinds([]); setStates([]); setText(''); setVoided(false);
+    setRangeDays('30'); setFrom(toLocalInput(new Date(Date.parse(app.now) - 30 * DAY).toISOString(), tz)); setTo(toLocalInput(app.now, tz));
+    reset();
+  };
   const pg = pageOf(shown, page, perPage);
   const totalDown = shown.filter((r) => r.counted).reduce((t, r) => t + r.downH, 0);
   const reset = () => setPage(1);
   const toggleSort = (key: EventSortKey) => { setSort((x) => (x.key === key ? { key, dir: x.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: ['start', 'end', 'down', 'repair', 'waiting'].includes(key) ? 'desc' : 'asc' })); reset(); };
-  const chip = (label: string, on: boolean, set: () => void) => <button key={label} type="button" className="chip" aria-pressed={on} onClick={() => { set(); reset(); }}>{label}</button>;
   return (
     <>
       <section className="card hist-controls">
@@ -210,19 +216,15 @@ function EventsHistory() {
         <button className="btn primary" onClick={() => download(eventHistoryCsv(shown, tz), `unit-history-${siteDay(fromIso ?? app.now, tz)}-to-${siteDay(toIso ?? app.now, tz)}.csv`)} disabled={!shown.length}>Export</button>
       </section>
       {bad && <div className="errors" role="alert"><div>The start date must be before the end date.</div></div>}
-      <div className="row" style={{ flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
-        <div className="chips" aria-label="Equipment type">
-          {chip('All equipment', fleet === '', () => { setFleet(''); setModel(''); })}
-          {fleets.map((f) => chip(f, fleet === f, () => { setFleet(f); setModel(''); }))}
-        </div>
-        <label className="small">Model <select value={model} onChange={(e) => { setModel(e.target.value); reset(); }}><option value="">All</option>{models.map((m) => <option key={m}>{m}</option>)}</select></label>
-        <div className="chips" aria-label="Type">
-          {chip('Any type', kind === '', () => setKind(''))}
-          {(['unscheduled', 'scheduled', 'multi'] as const).map((k) => chip(EVENT_KIND_LABELS[k], kind === k, () => setKind(k)))}
-        </div>
-        <div className="chips" aria-label="State">
-          {chip('Any state', state === '', () => setState(''))}{chip('Still down', state === 'open', () => setState('open'))}{chip('Released', state === 'released', () => setState('released'))}
-        </div>
+      <div className="filterbar" aria-label="Filters">
+        <PillPick label="Equipment type" options={fleetList.map((f) => ({ value: f, label: f }))} value={fleets}
+          onChange={(v) => { setFleets(v); setModels(models.filter((m) => all.some((r) => r.model === m && (!v.length || v.includes(r.fleet))))); reset(); }} />
+        <PillPick label="Model" options={modelList.map((m) => ({ value: m, label: m }))} value={models} onChange={(v) => { setModels(v); reset(); }} />
+        <PillPick label="Type" options={(['unscheduled', 'scheduled', 'multi'] as const).map((k) => ({ value: k, label: EVENT_KIND_LABELS[k] }))} value={kinds}
+          onChange={(v) => { setKinds(v as HistoryEventKind[]); reset(); }} />
+        <PillPick label="State" options={[{ value: 'open', label: 'Still down' }, { value: 'released', label: 'Released' }]} value={states}
+          onChange={(v) => { setStates(v as Array<'open' | 'released'>); reset(); }} />
+        <button type="button" className="btn" onClick={resetFilters} disabled={nFilters === 0} title="Clear the search, the filters and the date range">Reset{nFilters ? ` (${nFilters})` : ''}</button>
         <label className="small"><input type="checkbox" checked={voided} onChange={(e) => { setVoided(e.target.checked); reset(); }} /> Include voided and proposed</label>
       </div>
       <p className="small muted" style={{ margin: 0 }}>{shown.length} events · {fmtHours(totalDown)} down · click a row to open the event</p>
