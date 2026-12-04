@@ -49,12 +49,21 @@ every flag written out) and the data never stops.
 - It is a simplified model of the A7 flow (stages, places, bays), not the app's own commands; the simulator writes no audit entries of its own, the
   tables' audit triggers do.
 
+### Bays and places change now and then
+
+Ope, 4 Dec 2026: the simulator may touch bays and places, but not often (migration `20261205000003_demo_touch.sql`).
+Per site, on average: a bay closed for 4 to 24 hours about every 8 days (never a bay with a unit in it, reasons such as crane
+inspection or floor repair); a new place opened about every 2 weeks (from a list of pits, benches, roads, dumps and park-ups,
+up to 45 open places); a place it opened earlier, unused for 2 weeks and with no unit there, retired about monthly with the
+reason "Area closed"; rarely an "Extra bay" (up to 3). It never changes units, never retires a place that was there at the
+start, and old names stay on past stops. A 120-day backfill on a test copy gave 17 closures and 6 new places.
+
 ### Events only, on the units already there (the usual way)
 
 Ope, 4 Dec 2026: no new units, only events. The simulator never creates units, bays or places; it works on the ones
 the demo site already has, whatever their models (an unknown model uses the default failure rate).
 
-1. Run migrations `20261205000001_demo_sim.sql` and `20261205000002_demo_backfill.sql`. Row 38 and 39 of
+1. Run migrations `20261205000001_demo_sim.sql`, `20261205000002_demo_backfill.sql` and `20261205000003_demo_touch.sql`. Rows 38 to 40 of
    `supabase/check-migrations.sql` show they are in.
 2. Optional: `select demo_clear_events();` removes the site's older events (flags, stages, places, ETAs, SMU readings and
    the copied work orders) and keeps the units, bays and places. Skip it to keep the history that is there: the
