@@ -91,3 +91,22 @@ under that flag's status and its row is tagged Parked. Parked time still leaves 
 
 Operational rows are one tight line (unit and model side by side, less padding), so about 9 rows fit on a laptop screen where 6 did.
 Down units stay first and keep their full row.
+
+## This shift, shop line timers, grouping, live indicator, tip (Ope, 4 Dec 2026)
+
+Code: `packages/core/src/board-extras.ts` (`shiftSummary`, `lineTimers`) with tests in `packages/core/test/board-extras.test.ts`.
+
+- **This shift strip** (under the status tiles, for the chosen equipment type): units down now (open flags, scheduled or unscheduled), stops this shift
+  (downtime events that started since the current shift began, site calendar), the longest current stop (the open stop with the earliest start, with
+  its unit and how long) and PA so far today (KPI-001 from site midnight to now, for those units). Site time zone and shift calendar decide
+  "today" and "this shift" (rule 7).
+- **Shop lines strip:** one chip per open line. Free (nothing in it), part-full (room left), full (every place taken, with the earliest ETA of the
+  units in it as "next free", or "no ETA" when none has one) or closed (closure reason). The strip leads with "N free now" or the soonest next free
+  line. Capacity is the line's capacity (docs/shop-lines.md); a closed line has no free places. A unit counts in a line while its open flag's
+  current location is that line. Click a chip to open Shop lines.
+- **Group by:** None, Model or Shop line. By shop line groups the down units by the line they are in now ("Not in a shop line" for the rest); operational
+  units stay in one "Operational" group. Kept in the link as `group=`.
+- **Live indicator:** a dot beside Last sync: green within 15 minutes, amber after. Refresh reloads the data (live) or re-stamps the demo data.
+- **How-to tip:** the "Press a status…" paragraph is a ? button next to the title that opens it; it is no longer at the bottom of the page.
+- **Where for an operational unit** shows "Last: <place>" (the location of its latest released flag, when that was a shop line or yard) or a dash; "In the field" is gone.
+- **Flags column:** waits of the open stop are listed longest first, and the total reads "Waiting 1 h 35 of 3 h 10 down".

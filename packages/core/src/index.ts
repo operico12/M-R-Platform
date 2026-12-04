@@ -47,3 +47,4 @@ export * from './fleet-history.js';
 export * from './event-history.js';
 export * from './lifecycle.js';
 export * from './analysis-views.js';
+export * from './board-extras.js';

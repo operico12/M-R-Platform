@@ -679,3 +679,25 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
   .menu--undocked .sb-reopen:hover { background: var(--surface); }
 }
 @media (max-width: 900px) { .sb-close { display: none; } }
+
+/* Status board: live dot, tip, this shift and shop line strips, grouped table */
+.livedot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.livedot-ok { background: var(--run); }
+.livedot-stale { background: var(--sched); }
+.tipbtn { width: 36px; min-width: 36px; padding: 0; border-radius: 50%; font-weight: 700; }
+.tipbox { font-size: 14px; margin-bottom: var(--s2); }
+.bstrips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--s2); margin: var(--s2) 0; }
+@media (max-width: 900px) { .bstrips { grid-template-columns: minmax(0, 1fr); } }
+.bstrip h3 { margin: 0 0 6px; font-size: 14px; }
+.bstrip dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); margin: 0; }
+.bstrip dt { font-size: 12px; color: var(--text-2); }
+.bstrip dd { margin: 0; font-size: 20px; font-weight: 700; }
+.lchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lchip { display: flex; flex-direction: column; gap: 1px; min-width: 96px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); border-left-width: 4px; background: var(--surface); color: var(--text); text-decoration: none; font-size: 13px; }
+.lc-free { border-left-color: var(--run); }
+.lc-part { border-left-color: var(--sched); }
+.lc-full { border-left-color: var(--down); }
+.lc-closed { border-left-color: var(--stale); opacity: 0.7; }
+.btable .bgroup th { text-align: left; background: var(--surface-2); font-size: 13px; padding: 6px 10px; }
+.fi-total { opacity: 0.9; }
+.bstrip dd { white-space: nowrap; }
