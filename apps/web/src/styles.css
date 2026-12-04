@@ -686,7 +686,7 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .livedot-stale { background: var(--sched); }
 .tipbtn { width: 36px; min-width: 36px; padding: 0; border-radius: 50%; font-weight: 700; }
 .tipbox { font-size: 14px; margin-bottom: var(--s2); }
-.bstrips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--s2); margin: var(--s2) 0; }
+.bstrips { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); margin: var(--s2) 0; }
 @media (max-width: 900px) { .bstrips { grid-template-columns: minmax(0, 1fr); } }
 .bstrip h3 { margin: 0 0 6px; font-size: 14px; }
 .bstrip dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--s2); margin: 0; }
@@ -721,3 +721,9 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 @media (max-width: 640px) { .places .place-row { grid-template-columns: 1fr; } }
 
 .bstrip dd { overflow-wrap: anywhere; }
+
+/* The this-shift strip is the only strip: full width, larger figures. */
+.bstrip { padding: var(--s3, 16px) var(--s4, 20px); }
+.bstrip h3 { font-size: 16px; margin-bottom: 10px; }
+.bstrip dd { font-size: 30px; }
+.bstrip dt { font-size: 13px; }

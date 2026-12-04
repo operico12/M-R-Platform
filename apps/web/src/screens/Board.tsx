@@ -4,7 +4,7 @@
 
 import {
   ALERT_PLAIN, BOARD_SUB_LABELS, STAGE_LABELS, can, endStandby, endWait, returnToService, sortAlerts, activeAlerts, boardCounts, boardFilterFromQuery, boardFilterToQuery, boardPlace, currentStandby,
-  currentStage, currentLocation, downAge, etaMissed, openAlerts, downSince, filterBoard, lineTimers, lineName, shiftSummary, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
+  currentStage, currentLocation, downAge, etaMissed, openAlerts, downSince, filterBoard, lineName, shiftSummary, openWaits, stageSince, subKey, toggleIn, upSince, waitBreakdown,
   type Alert, type Asset, type BoardFilter, type BoardGroup, type BoardSub, type DownFlag, type StandbyFlag,
 } from '@mr/core';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -119,7 +119,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
       return shiftSummary({ assets: app.ds.assets, flags: app.flags, smu: app.ds.smu, lifecycle: app.ds.lifecycle, rules: app.rules, now: app.now, standby: app.standby, calendar: app.ds.calendar, timeZone: tz }, ids);
     } catch { return null; }
   }, [app.ds, app.flags, app.rules, app.now, app.standby, tz, ids]);
-  const lines = useMemo(() => lineTimers(app.ds.shopLines, app.flags, app.ds.closures, app.now), [app.ds.shopLines, app.ds.closures, app.flags, app.now]);
   const unitOf = (id: string) => app.ds.assets.find((a) => a.id === id);
   const toAlerts = () => document.getElementById('board-alerts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const tech = app.actor.role === 'technician';
@@ -382,7 +381,7 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
       </div>
       {!tv && ruleAlertCount > 0 && <p className="small" style={{ margin: '4px 0' }}><a href="#/alerts">{ruleAlertCount} rule alert{ruleAlertCount === 1 ? '' : 's'} open</a> <span className="muted">(alert rules, the bell in the sidebar). Stop checks are the checks on units that are down.</span></p>}
 
-      {!tv && (shift || lines.lines.length > 0) && (
+      {!tv && shift && (
         <div className="bstrips">
           {shift && (
             <section className="card bstrip" aria-label="This shift">
@@ -393,21 +392,6 @@ export function Board({ tv, query = '' }: { tv: boolean; query?: string }) {
                 <div><dt>Longest current stop</dt><dd>{shift.longest ? <><a href={`#/unit/${shift.longest.unitId}`}>{unitOf(shift.longest.unitId)?.unitNumber}</a> <span className="small">{fmtHours(shift.longest.hours)}</span></> : '—'}</dd></div>
                 <div><dt>PA so far today</dt><dd>{fmtPct(shift.paToday)}</dd></div>
               </dl>
-            </section>
-          )}
-          {lines.lines.length > 0 && (
-            <section className="card bstrip" aria-label="Shop lines">
-              <h3>Shop lines <span className="muted small">{lines.freeNow > 0 ? `${lines.freeNow} free now` : lines.soonest ? `next free: ${lineName(lines.lines.find((l) => l.line.id === lines.soonest!.lineId)!.line)} at ${siteTime(lines.soonest.at, tz, true)}` : 'none free, no ETA'}</span></h3>
-              <div className="lchips">
-                {lines.lines.map((l) => (
-                  <a key={l.line.id} href="#/lines" className={`lchip lc-${l.state}`}
-                    title={l.state === 'closed' ? `Closed: ${l.closedReason}` : l.occupants.map((o) => `${unitOf(o.unitId)?.unitNumber ?? o.unitId} in since ${siteTime(o.since, tz, true)}${o.eta ? `, ETA ${siteTime(o.eta, tz, true)}` : ', no ETA'}`).join('\n') || 'Free'}>
-                    <strong>{lineName(l.line)}</strong>
-                    <span>{l.state === 'closed' ? 'Closed' : l.state === 'free' ? 'Free' : l.state === 'part' ? `${l.free} free` : l.nextFree ? `Full · free ${siteTime(l.nextFree, tz, true)}` : 'Full · no ETA'}</span>
-                    {l.occupants.length > 0 && <span className="small">{l.occupants.map((o) => unitOf(o.unitId)?.unitNumber ?? o.unitId).join(', ')}</span>}
-                  </a>
-                ))}
-              </div>
             </section>
           )}
         </div>
