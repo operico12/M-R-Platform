@@ -47,7 +47,7 @@ Failure events per component (`release.component`, "Not recorded" when none) wit
 - Header: title and period on the left; Copy link, Raise action, Start RCA and Start project on the right (they are not filters).
 - Filter bar: one date-range dropdown (Last 7 / 28 / 90 days, or Choose dates…), Equipment type (the unit's fleet: haul trucks, dozers, graders…), Model, Unit, Type, System, Component, then "More filters" for the rest (open while any of them is in use). Active filters show as removable chips.
 - KPI tiles always show; MTBF carries its unit.
-- Three sections: Summary (horizontal top-10 Pareto with share, where the time goes, by week), Reliability (trends, levels, heatmap, failure modes, top 10, bad actors, repeats, coding), Events (search, 25 a page, click a row to open the event, CSV of all).
+- Two sections: Summary (horizontal top-10 Pareto with share, where the time goes, by week) and Reliability (trends, jack-knife levels, heatmap, failure modes, top 10, repeat failures, coding). There is no Events list here any more (4 Dec 2026): History of all units is the one searchable events list. An "Export N events (CSV)" button beside the section tabs still downloads the events that match the filters.
 
 ## Fewer, clearer charts (4 Dec 2026)
 
