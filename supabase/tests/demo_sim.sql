@@ -44,7 +44,7 @@ do $$ declare n int; begin
 end $$;
 
 -- Bays and places: each change works when forced (a long step makes each chance certain), and never breaks the rules.
-select demo_touch('20000000-0000-0000-0000-000000000002', now(), interval '1000 hours');
+select demo_touch('20000000-0000-0000-0000-000000000002', now(), interval '100000 hours') from generate_series(1, 3);
 do $$ begin
   if (select count(*) from shop_line_closures where site_id = '20000000-0000-0000-0000-000000000002') < 1 then raise exception 'no closure'; end if;
   if (select count(*) from field_locations where site_id = '20000000-0000-0000-0000-000000000002') < 2 then raise exception 'no new place'; end if;
