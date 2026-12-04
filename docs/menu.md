@@ -60,3 +60,5 @@ Replaces the icon bar and pop-out. One sidebar, always open on a computer:
 - At the bottom: You (who is signed in, role picker in the demo, Sign out) and Day/Night.
 - On a phone the sidebar is a ☰ button on a top bar; it opens the same list.
 - Groups and pages are unchanged (`menu.ts`).
+
+**Pinned and Recent removed (Ope, 4 Dec 2026).** The sidebar lists the groups only; there are no stars. The pin and recent helpers stay in `menu.ts` unused.
