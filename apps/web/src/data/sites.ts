@@ -26,7 +26,7 @@ export function demoFleet(site: Pick<SiteChoice, 'id' | 'name' | 'timeZone'>): D
   const hit = cache.get(site.id);
   if (hit) return hit;
   const a = site.id === 'site-demo';
-  const ds = generateFleet({ seed: seedOf(site.id), units: a ? 40 : 24, days: 120, timeZone: site.timeZone });
+  const ds = generateFleet({ seed: seedOf(site.id), units: a ? 110 : 60, days: 120, realistic: true, timeZone: site.timeZone });
   const out: Dataset = a ? ds : { ...ds, site: { id: site.id, name: site.name, timeZone: site.timeZone }, calendar: { ...ds.calendar, timeZone: site.timeZone } };
   cache.set(site.id, out);
   return out;

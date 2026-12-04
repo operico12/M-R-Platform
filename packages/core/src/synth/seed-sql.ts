@@ -1,4 +1,4 @@
-// pnpm seed:sql --admin you@example.com [--units 40] [--days 120] [--end ISO] > seed.sql
+// pnpm seed:sql --admin you@example.com [--units 40] [--days 120] [--end ISO] [--realistic] > seed.sql
 // pnpm seed:sql --components-only --days 30 --end ISO > components.sql   (adds the phase 3
 //   component history to a demo site loaded earlier with the same --units, --days, --seed and --end)
 // pnpm seed:sql --condition-only --days 30 --end ISO > condition.sql   (adds the oil analysis history
@@ -28,7 +28,7 @@ if (!componentsOnly && !conditionOnly && !rcmOnly && (!admin || !/^[^\s@]+@[^\s@
   console.error('Usage: pnpm seed:sql --admin you@example.com > seed.sql');
   process.exit(1);
 }
-const ds = generateFleet({ units: Number(opt('units') ?? 40), days: Number(opt('days') ?? 120), seed: Number(opt('seed') ?? 42), end: opt('end') });
+const ds = generateFleet({ units: Number(opt('units') ?? 40), days: Number(opt('days') ?? 120), seed: Number(opt('seed') ?? 42), end: opt('end'), realistic: process.argv.includes('--realistic') });
 
 /** Same synthetic id → same uuid every time, so the file can be re-run safely. */
 const uuid = (s: string) => {
@@ -40,7 +40,7 @@ const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 const T = uuid('tenant');
 const S = uuid('site');
-const SHOP = uuid('shop');
+const shopId = (name: string) => uuid(name === 'Truck shop' ? 'shop' : `shop:${name}`);
 const line = (id?: string) => (id ? uuid(`line:${id}`) : undefined);
 const unit = (id: string) => uuid(`asset:${id}`);
 
@@ -53,9 +53,9 @@ out.push(`insert into tenants (id, name) values ('${T}', 'Demo tenant') on confl
 out.push(`insert into sites (id, tenant_id, name, time_zone) values ('${S}', '${T}', ${lit(ds.site.name)}, ${lit(ds.site.timeZone)}) on conflict do nothing;`);
 out.push(`insert into shift_calendars (tenant_id, site_id, shifts, rotation, effective_from) select '${T}', '${S}', ${q(ds.calendar.shifts)}, ${q(ds.calendar.rotation)}, '2020-01-01' where not exists (select 1 from shift_calendars where site_id = '${S}');`);
 out.push(`insert into flag_rules (tenant_id, site_id, rules, effective_from) select '${T}', '${S}', ${q(DEFAULT_FLAG_RULES)}, '2020-01-01' where not exists (select 1 from flag_rules where site_id = '${S}');`);
-out.push(`insert into shops (id, tenant_id, site_id, name) values ('${SHOP}', '${T}', '${S}', 'Truck shop') on conflict do nothing;`);
+for (const name of new Set(ds.shopLines.map((l) => l.shop))) out.push(`insert into shops (id, tenant_id, site_id, name) values ('${shopId(name)}', '${T}', '${S}', ${lit(name)}) on conflict do nothing;`);
 for (const [i, l] of ds.shopLines.entries()) {
-  out.push(`insert into shop_lines (id, tenant_id, site_id, shop_id, number, name, line_type, capacity, sort_order) values ('${line(l.id)}', '${T}', '${S}', '${SHOP}', ${l.number ?? 'null'}, ${l.name ? lit(l.name) : 'null'}, ${lit(l.lineType)}, ${l.capacity}, ${i}) on conflict do nothing;`);
+  out.push(`insert into shop_lines (id, tenant_id, site_id, shop_id, number, name, line_type, capacity, fits, sort_order) values ('${line(l.id)}', '${T}', '${S}', '${shopId(l.shop)}', ${l.number ?? 'null'}, ${l.name ? lit(l.name) : 'null'}, ${lit(l.lineType)}, ${l.capacity}, array[${l.fits.map(lit).join(',')}]::text[], ${i}) on conflict do nothing;`);
 }
 for (const c of ds.closures) {
   out.push(`insert into shop_line_closures (tenant_id, site_id, shop_line_id, starts_at, ends_at, reason) select '${T}', '${S}', '${line(c.lineId)}', '${c.start}', ${c.end ? `'${c.end}'` : 'null'}, ${lit(c.reason)} where not exists (select 1 from shop_line_closures where shop_line_id = '${line(c.lineId)}' and starts_at = '${c.start}');`);

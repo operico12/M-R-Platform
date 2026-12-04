@@ -689,7 +689,7 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .bstrips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--s2); margin: var(--s2) 0; }
 @media (max-width: 900px) { .bstrips { grid-template-columns: minmax(0, 1fr); } }
 .bstrip h3 { margin: 0 0 6px; font-size: 14px; }
-.bstrip dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); margin: 0; }
+.bstrip dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--s2); margin: 0; }
 .bstrip dt { font-size: 12px; color: var(--text-2); }
 .bstrip dd { margin: 0; font-size: 20px; font-weight: 700; }
 .lchips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -719,3 +719,5 @@ a.chip[aria-pressed='true'] { color: var(--brand-ink); }
 .places .place-units { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .places .place-edit { grid-column: 1 / -1; display: grid; gap: 8px; }
 @media (max-width: 640px) { .places .place-row { grid-template-columns: 1fr; } }
+
+.bstrip dd { overflow-wrap: anywhere; }
