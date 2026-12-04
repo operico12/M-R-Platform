@@ -33,7 +33,7 @@ export function ReliabilityViews({ a, view, onView, onUnit, onSystem, onCell }: 
   if (view === 'all') {
     return (
       <section aria-label="Reliability charts">
-        <h3 style={{ margin: '0 0 8px' }}>Reliability <span className="muted small">all charts for the filter above; pick one in the Chart list to see it full size</span></h3>
+        <h3 style={{ margin: '0 0 8px' }}>Reliability <span className="muted small">all charts for the filter above; each one shows in full; the Chart list picks a single chart</span></h3>
         <div className="reliab-glance">
           {VIEWS.filter(([k]) => k !== 'all').map(([k, l]) => (
             <section key={k} className="card reliab-cell" aria-label={l}>
