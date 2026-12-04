@@ -82,3 +82,16 @@ Anthropic key lives only in Supabase as a secret, never in the app, Vercel or th
 - A viewer and an outsider are refused.
 - Invites only work for the matching email.
 - Only the reliability engineer can set targets.
+
+## "Could not load the site: canceling statement due to statement timeout"
+
+The site load is one database call that returns the units, every flag with its stages and places, and the SMU readings.
+Supabase cancels any call from a signed-in user after 8 seconds, and a site with months of history on a small plan can pass that.
+Migration `20261206000001_statement_timeout.sql` raises the limit to 30 seconds for signed-in users only. If you cannot apply it yet, run this once:
+
+```sql
+alter role authenticated set statement_timeout = '30s';
+notify pgrst, 'reload config';
+```
+
+If the load is still slow after that, the cure is a lighter load (less history, or a larger compute size), not a longer limit.
