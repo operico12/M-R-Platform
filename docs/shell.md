@@ -56,6 +56,7 @@ last-used page in each area replace them for now). Both are for after Ope has ch
 - **Top bar:** dark pill of text tabs with the same teal light, softer, shining down from the top edge onto the selected tab. It slides between tabs, and the tabs rise in with a 55 ms stagger when the main area changes. Reduced motion: no slide, no bounce, no rise.
 - **No scrollers:** tables never scroll inside their own box; the page scrolls. (A very wide table can still scroll sideways.)
 - **Performance** is one page: the weekly overview (three headline numbers, four smaller ones, then the charts) with the downtime summary under it. **Reliability** is its own tab. `#/analysis` links open the Performance page.
+- **Order on the rail:** Status board, Analyse, Assets, Improve, Admin, Today.
 - **Data** is no longer an area: Data import and Data quality are tabs under **Admin**. The rail has six areas.
 
 ## No-sign-in demo link

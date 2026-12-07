@@ -15,11 +15,11 @@ export interface ShellArea {
 
 export const SHELL_AREAS: ShellArea[] = [
   { id: 'board', label: 'Status board', pages: ['#/board', '#/lines', '#/plant'] },
-  { id: 'today', label: 'Today', pages: ['#/alerts', '#/work', '#/inspections', '#/pack'] },
-  { id: 'assets', label: 'Assets', pages: ['#/units', '#/history', '#/places', '#/components', '#/condition', '#/spares'] },
   { id: 'analyse', label: 'Analyse', pages: ['#/performance', '#/reliability', '#/explore', '#/rcm', '#/calc', '#/assist'] },
+  { id: 'assets', label: 'Assets', pages: ['#/units', '#/history', '#/places', '#/components', '#/condition', '#/spares'] },
   { id: 'improve', label: 'Improve', pages: ['#/actions', '#/rca', '#/projects'] },
   { id: 'admin', label: 'Admin', pages: ['#/console', '#/sites', '#/import', '#/quality', '#/api', '#/account'] },
+  { id: 'today', label: 'Today', pages: ['#/alerts', '#/work', '#/inspections', '#/pack'] },
 ];
 
 /** Shorter names for the tabs; the menu's own label is used when none is given. */
