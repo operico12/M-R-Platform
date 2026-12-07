@@ -10,7 +10,7 @@ describe('shell navigation', () => {
   });
 
   it('has the six areas, in order', () => {
-    expect(SHELL_AREAS.map((a) => a.id)).toEqual(['board', 'today', 'assets', 'analyse', 'improve', 'admin']);
+    expect(SHELL_AREAS.map((a) => a.id)).toEqual(['board', 'analyse', 'assets', 'improve', 'admin', 'today']);
   });
 
   it('finds the area of a route, sub-routes included', () => {
