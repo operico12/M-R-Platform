@@ -66,6 +66,7 @@ const PAGE_ICONS: Record<string, ReactNode> = {
   '#/spares': <path d="M3 8l9-5 9 5-9 5zM3 8v8l9 5 9-5V8M12 13v8" />,
   '#/inspections': <path d="M9 4h6v3H9zM6 5H5v16h14V5h-1M9 13l2 2 4-4" />,
   '#/performance': <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  '#/reliability': <path d="M4 20V10M10 20V4M16 20v-7M2 20h20" />,
   '#/analysis': <path d="M4 20V10M10 20V4M16 20v-7M2 20h20" />,
   '#/explore': <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
   '#/rcm': <path d="M12 3v5M5 21v-5h14v5M12 8v8M5 16V11h14v5M9 3h6v5H9z" />,
