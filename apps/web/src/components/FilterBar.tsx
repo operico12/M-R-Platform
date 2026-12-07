@@ -4,11 +4,11 @@
 import { EMPTY_FILTER, SYSTEMS, type AnalyticsFilter, type Dataset, type RangePreset } from '@mr/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-export type ListKey = 'fleets' | 'models' | 'units' | 'types' | 'systems' | 'components' | 'modes' | 'where' | 'lines' | 'detection' | 'shifts' | 'crews' | 'weekdays';
+export type ListKey = 'fleets' | 'models' | 'units' | 'types' | 'systems' | 'majors' | 'components' | 'modes' | 'where' | 'lines' | 'detection' | 'shifts' | 'crews' | 'weekdays';
 
 export interface Option { value: string; label: string }
 
-export function filterOptions(ds: Dataset): Record<ListKey, { title: string; options: Option[] }> {
+export function filterOptions(ds: Dataset, value?: AnalyticsFilter): Record<ListKey, { title: string; options: Option[] }> {
   const uniq = (xs: Array<string | undefined>) => [...new Set(xs.filter((x): x is string => !!x))].sort();
   const systems = uniq([...Object.keys(SYSTEMS), ...ds.flags.map((f) => f.release?.system ?? f.system)]);
   return {
@@ -17,6 +17,14 @@ export function filterOptions(ds: Dataset): Record<ListKey, { title: string; opt
     units: { title: 'Unit', options: [...ds.assets].sort((a, b) => a.unitNumber.localeCompare(b.unitNumber)).map((a) => ({ value: a.id, label: a.unitNumber })) },
     types: { title: 'Type', options: [{ value: 'unscheduled', label: 'Unscheduled' }, { value: 'scheduled', label: 'Scheduled' }] },
     systems: { title: 'System', options: systems.map((v) => ({ value: v, label: v })) },
+    // Major components: the Admin's list plus any already recorded, and only those under the chosen systems.
+    majors: {
+      title: 'Major component',
+      options: uniq([
+        ...ds.majorComponents.filter((m) => !m.retiredAt && (!value?.systems.length || value.systems.includes(m.system) !== value.systemsExclude)).map((m) => m.name),
+        ...ds.flags.filter((f) => !value?.systems.length || value.systems.includes(f.release?.system ?? f.system ?? '') !== value.systemsExclude).map((f) => f.release?.majorComponent),
+      ]).map((v) => ({ value: v, label: v })),
+    },
     components: { title: 'Component', options: uniq(ds.flags.map((f) => f.release?.component)).map((v) => ({ value: v, label: v })) },
     modes: { title: 'Failure mode', options: uniq(ds.flags.map((f) => f.release?.failureModes?.[0])).map((v) => ({ value: v, label: v })) },
     where: { title: 'Field or shop', options: [{ value: 'field', label: 'Fixed in the field' }, { value: 'shop', label: 'Went to the shop' }] },
@@ -31,7 +39,7 @@ export function filterOptions(ds: Dataset): Record<ListKey, { title: string; opt
 const PRESETS: Array<[RangePreset, string]> = [['7d', '7 days'], ['28d', '28 days'], ['90d', '90 days']];
 
 export function FilterBar({ ds, value, onChange, matched, extra, afterDates, primary }: { ds: Dataset; value: AnalyticsFilter; onChange: (f: AnalyticsFilter) => void; matched: ReactNode; extra?: ReactNode; /** Sits right after the date range. */ afterDates?: ReactNode; primary?: ListKey[] }) {
-  const opts = filterOptions(ds);
+  const opts = filterOptions(ds, value);
   // With `primary`, the other lists sit under "More filters" (open while any of them is in use).
   const allKeys = Object.keys(opts) as ListKey[];
   const rest = primary ? allKeys.filter((k) => !primary.includes(k)) : [];

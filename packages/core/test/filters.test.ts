@@ -17,6 +17,8 @@ describe('filter link', () => {
     const f = F({ range: { from: '2026-09-01', to: '2026-09-30' }, models: ['793F'], systems: ['Tyres'], systemsExclude: true, shifts: ['night'], failuresOnly: true });
     expect(filterFromQuery(filterToQuery(f))).toEqual(f);
     expect(filterToQuery(EMPTY_FILTER)).toBe('');
+    const m = F({ systems: ['Engine'], majors: ['Air system', 'Fuel system'] });
+    expect(filterFromQuery(filterToQuery(m))).toEqual(m);
   });
 
   it('reads a custom range as whole local days in the site time zone', () => {
@@ -61,5 +63,14 @@ describe('analyse', () => {
     near(p.reduce((s, r) => s + r.hours, 0), a.downHours);
     near(p.at(-1)!.cumulative, 1);
     near(weeklyTrend(a, ds.site.timeZone).reduce((s, w) => s + w.hours, 0), a.downHours);
+  });
+
+  it('a major component filter keeps only failures coded to it, and the pieces add up', () => {
+    const air = analyse(input, F({ systems: ['Engine'], majors: ['Air system'] }));
+    const fuel = analyse(input, F({ systems: ['Engine'], majors: ['Fuel system'] }));
+    const engine = analyse(input, F({ systems: ['Engine'] }));
+    expect(air.events.length).toBeGreaterThan(0);
+    for (const e of air.events) for (const f of e.flags) expect(f.release?.majorComponent).toBe('Air system');
+    expect(air.events.length + fuel.events.length).toBeLessThanOrEqual(engine.events.length);
   });
 });

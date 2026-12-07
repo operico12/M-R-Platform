@@ -94,7 +94,7 @@ export function Analysis({ query, only, base = '#/analysis' }: { query: string; 
         </div>
       </div>
 
-      <FilterBar ds={app.ds} value={filter} onChange={setFilter} matched={`${a.events.length} events matched`} primary={['fleets', 'models', 'units', 'types', 'systems', 'components']}
+      <FilterBar ds={app.ds} value={filter} onChange={setFilter} matched={`${a.events.length} events matched`} primary={['fleets', 'models', 'units', 'types', 'systems', 'majors']}
         afterDates={tab === 'reliability' ? (
           <label className="small" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
             <span className="sr-only">Chart</span>
