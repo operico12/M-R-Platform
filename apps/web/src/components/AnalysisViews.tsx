@@ -6,7 +6,7 @@ import {
   type FilteredAnalysis, type JackKnifeZone, type LevelNode,
 } from '@mr/core';
 import { useMemo, useState } from 'react';
-import { Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, Legend } from 'recharts';
+import { Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, Legend } from 'recharts';
 import { fmtHours } from '../format';
 import { useApp } from '../store';
 
@@ -161,14 +161,29 @@ function JackChart({ kids, onPick, onHide }: { kids: LevelNode[]; onPick: (n: Le
   const xTicks = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].filter((t) => t <= xMax);
   const zones = (Object.keys(ZONE_LABELS) as JackKnifeZone[]).filter((z) => j.points.some((p) => p.zone === z));
   const data = j.points.map((p) => ({ ...p, label: byKey.get(p.key)!.path.slice(-1)[0] }));
+  const means = j.points.map((p) => p.mean).filter((m) => m > 0);
+  const yLo = Math.min(...means, j.meanLimit) * 0.75;
+  const yHi = Math.max(...means, j.meanLimit) * 1.3;
+  const xLo = 0.8;
+  // Each quadrant names itself in its own corner, in its own colour (no separate legend).
+  const quad: Array<[JackKnifeZone, number, number, number, number, 'insideTopLeft' | 'insideTopRight' | 'insideBottomLeft' | 'insideBottomRight']> = [
+    ['acute', xLo, j.eventLimit, j.meanLimit, yHi, 'insideTopLeft'],
+    ['acute_chronic', j.eventLimit, xMax, j.meanLimit, yHi, 'insideTopRight'],
+    ['within', xLo, j.eventLimit, yLo, j.meanLimit, 'insideBottomLeft'],
+    ['chronic', j.eventLimit, xMax, yLo, j.meanLimit, 'insideBottomRight'],
+  ];
   return (
     <>
-      <div style={{ height: 360 }}>
+      <div style={{ height: 600 }}>
         <ResponsiveContainer>
-          <ScatterChart margin={{ top: 36, right: 40, bottom: 28, left: 0 }}>
+          <ScatterChart margin={{ top: 28, right: 40, bottom: 28, left: 0 }}>
             <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+            {quad.map(([z, x1, x2, y1, y2, pos]) => (
+              <ReferenceArea key={z} x1={x1} x2={x2} y1={y1} y2={y2} fill={ZONE_COLOR[z]} fillOpacity={0.05} stroke="none" ifOverflow="hidden"
+                label={{ value: ZONE_LABELS[z], position: pos, fill: ZONE_COLOR[z], fontSize: 14, fontWeight: 700 }} />
+            ))}
             <XAxis type="number" dataKey="events" name="Events" scale="log" domain={[0.8, xMax]} ticks={xTicks} allowDataOverflow tick={tick} label={{ value: 'Events (log)', position: 'insideBottom', offset: -12, fill: 'var(--text-2)', fontSize: 12 }} />
-            <YAxis type="number" dataKey="mean" name="Mean h" scale="log" domain={['auto', 'auto']} tickFormatter={(v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(1))} tick={tick} label={{ value: 'Mean h per event (log)', angle: -90, position: 'insideLeft', offset: 12, fill: 'var(--text-2)', fontSize: 12 }} />
+            <YAxis type="number" dataKey="mean" name="Mean h" scale="log" domain={[yLo, yHi]} allowDataOverflow tickFormatter={(v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(1))} tick={tick} label={{ value: 'Mean h per event (log)', angle: -90, position: 'insideLeft', offset: 12, fill: 'var(--text-2)', fontSize: 12 }} />
             <ReferenceLine x={j.eventLimit} stroke="var(--text-2)" strokeDasharray="4 3" label={{ value: `Avg events ${j.eventLimit.toFixed(1)}`, position: 'top', fill: 'var(--text-2)', fontSize: 11 }} />
             <ReferenceLine y={j.meanLimit} stroke="var(--text-2)" strokeDasharray="4 3" />
             <Tooltip formatter={(v: number, name: string) => [name === 'Events' ? v : fmtHours(v), name]} labelFormatter={() => ''} />
@@ -184,7 +199,6 @@ function JackChart({ kids, onPick, onHide }: { kids: LevelNode[]; onPick: (n: Le
                   );
                 }} />
             ))}
-            <Legend verticalAlign="top" height={36} />
           </ScatterChart>
         </ResponsiveContainer>
       </div>
