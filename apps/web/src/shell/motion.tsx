@@ -29,7 +29,17 @@ export function readFlag(name: keyof typeof FLAG_KEYS): string | null {
     return localStorage.getItem(FLAG_KEYS[name]);
   } catch { return new URLSearchParams(window.location.search).get(name); }
 }
-export const newShellOn = () => readFlag('shell') === 'new';
+/** `?demo=1` opens the built-in synthetic demo with no sign-in, even where a database is configured (kept for this tab; `?demo=0` ends it). */
+export function demoLink(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get('demo');
+    if (q === '1') sessionStorage.setItem('mr.demo', '1');
+    if (q === '0') sessionStorage.removeItem('mr.demo');
+    return sessionStorage.getItem('mr.demo') === '1';
+  } catch { return new URLSearchParams(window.location.search).get('demo') === '1'; }
+}
+/** The new layout is on when asked for, and by default in the no-sign-in demo. */
+export const newShellOn = () => { const f = readFlag('shell'); return f === 'new' || (f === null && demoLink()); };
 export const liquidOn = () => readFlag('liquid') === '1';
 export function setShell(v: 'new' | 'classic') {
   try { localStorage.setItem(FLAG_KEYS.shell, v); } catch { /* storage can be unavailable */ }

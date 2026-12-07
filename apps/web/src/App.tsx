@@ -37,7 +37,7 @@ import { AppProvider, useApp } from './store';
 import { Menu } from './Menu';
 import { Shell2 } from './shell/Shell2';
 import { CalmBoard } from './shell/CalmBoard';
-import { newShellOn, setShell } from './shell/motion';
+import { demoLink, newShellOn, setShell } from './shell/motion';
 
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/board');
@@ -218,7 +218,7 @@ function Shell() {
 }
 
 export function App() {
-  if (!remote) return <Demo />;
+  if (!remote || demoLink()) return <Demo />;
   return <Live />;
 }
 
