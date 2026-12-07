@@ -13,16 +13,17 @@ import { useApp } from '../store';
 let keptTab: 'summary' | 'reliability' = 'summary';
 const GROUPS: Array<[ParetoKey, string]> = [['system', 'System'], ['component', 'Component'], ['failure_mode', 'Failure mode'], ['unit', 'Unit'], ['reason', 'Reason code']];
 
-export function Analysis({ query }: { query: string }) {
+export function Analysis({ query, only, base = '#/analysis' }: { query: string; only?: 'summary' | 'reliability'; base?: string }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const filter = useMemo(() => filterFromQuery(query), [query]);
   const setFilter = (f: AnalyticsFilter) => {
     const q = filterToQuery(f);
-    window.location.hash = `#/analysis${q ? `?${q}` : ''}`;
+    window.location.hash = `${base}${q ? `?${q}` : ''}`;
   };
   const [by, setBy] = useState<ParetoKey>('system');
-  const [tab, setTabState] = useState(keptTab);
+  const [tabState, setTabState] = useState(keptTab);
+  const tab = only ?? tabState;
   const setTab = (t: typeof keptTab) => { keptTab = t; setTabState(t); };
   const [chart, setChart] = useState<ReliabView>('all');
   const unitName = (id: string) => app.ds.assets.find((a) => a.id === id)?.unitNumber ?? id;
@@ -82,7 +83,7 @@ export function Analysis({ query }: { query: string }) {
     <div className="stack">
       <div className="page-head" style={{ justifyContent: 'space-between' }}>
         <div>
-          <h2>Downtime analysis</h2>
+          <h2>{only === 'reliability' ? 'Reliability' : 'Downtime analysis'}</h2>
           <span className="muted small">{siteTime(a.period.from, tz, true)} – {siteTime(a.period.to, tz, true)} · {a.assets.length} units · {tz}</span>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -111,7 +112,7 @@ export function Analysis({ query }: { query: string }) {
       <p className="small muted" style={{ margin: 0 }}>PA, utilisation and MTBF follow the unit and date filters. The other filters choose which downtime is analysed below.</p>
 
       <div className="chips" role="tablist" aria-label="Analysis sections">
-        {([['summary', 'Summary'], ['reliability', 'Reliability']] as const).map(([k, l]) => (
+        {(only ? [] : ([['summary', 'Summary'], ['reliability', 'Reliability']] as const)).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className="chip" aria-pressed={tab === k} style={{ minHeight: 40 }} onClick={() => setTab(k)}>{l}</button>
         ))}
         <button className="btn" style={{ marginLeft: 'auto' }} onClick={exportRows} disabled={!rows.length} title="One row per flag for the events that match the filters. The searchable list is History.">Export {rows.length} events (CSV)</button>

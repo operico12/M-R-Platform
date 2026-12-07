@@ -196,3 +196,6 @@
   .pc-trend, .pc-sys, .pc-third { grid-column: span 12; }
 }
 @media (max-width: 640px) { .perf-hero, .perf-kpis { grid-template-columns: 1fr; } }
+
+.perf-sub { margin: 18px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+.perf-hub .page-head { margin-top: 0; }

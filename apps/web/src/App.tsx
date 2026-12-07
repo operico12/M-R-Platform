@@ -83,8 +83,9 @@ function Shell() {
     case 'unit': page = <UnitPage id={arg ?? ''} />; break;
     case 'history': page = <History />; break;
     case 'event': page = <EventPage id={arg ?? ''} />; break;
-    case 'performance': page = newShellOn() ? <PerformanceHub view="overview" query={query} /> : <Performance />; break;
-    case 'analysis': page = newShellOn() ? <PerformanceHub view="downtime" query={query} /> : <Analysis query={query} />; break;
+    case 'performance': page = newShellOn() ? <PerformanceHub query={query} /> : <Performance />; break;
+    case 'analysis': page = newShellOn() ? <PerformanceHub query={query} /> : <Analysis query={query} />; break;
+    case 'reliability': page = <Analysis only="reliability" base="#/reliability" query={query} />; break;
     case 'explore': page = <Explorer query={query} />; break;
     case 'components': page = <Components arg={arg || undefined} query={query} />; break;
     case 'condition': page = <Condition arg={arg || undefined} sub={sub || undefined} query={query} />; break;
