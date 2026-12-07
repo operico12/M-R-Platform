@@ -27,6 +27,7 @@ export interface Shell2Props {
   children: ReactNode;
 }
 
+const SHORT: Partial<Record<ShellAreaId, string>> = { board: 'Board' };
 const initials = (n: string) => n.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('') || '?';
 
 function usePopover() {
@@ -56,7 +57,7 @@ function RailSearch() {
   const go = (href: string) => { window.location.hash = href; setOpen(false); };
   return (
     <div className="rail-pop" ref={ref}>
-      <button type="button" className="rail-btn" data-tip="Search pages (Ctrl K)" aria-label="Search pages" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="search" /></button>
+      <button type="button" className="rail-btn" data-tip="Search pages (Ctrl K)" aria-label="Search pages" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="search" /><span className="rail-lbl">Search</span></button>
       {open && (
         <div className="popover pop-search" role="dialog" aria-label="Search pages">
           <input ref={input} type="search" value={q} placeholder="Find a page" aria-label="Find a page" onChange={(e) => setQ(e.target.value)}
@@ -108,7 +109,7 @@ export function Shell2({ hash, hidden = [], alertCount, status, user, account, t
         <span className="rail-sep" aria-hidden="true" />
         {SHELL_AREAS.map((a) => (
           <a key={a.id} href={hrefFor(a.id)} className={`rail-btn${a.id === area.id ? ' on' : ''}`} data-tip={a.label} aria-label={a.label} aria-current={a.id === area.id ? 'page' : undefined}>
-            <Icon name={a.id} />
+            <Icon name={a.id} /><span className="rail-lbl">{SHORT[a.id] ?? a.label}</span>
             {a.id === 'today' && alertCount > 0 && <span className="dot" aria-label={`${alertCount} open alerts`} />}
           </a>
         ))}
