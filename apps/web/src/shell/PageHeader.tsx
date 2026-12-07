@@ -16,10 +16,10 @@ export function StatChip({ icon, value, label, tone = 'accent', suffix = '' }: {
 }
 
 /** Page title, stat chips, an aside (a gauge), the primary action as a red pill, and an optional third level of tabs. */
-export function PageHeader({ title, chips, aside, action, tabs }: { title: string; chips?: ReactNode; aside?: ReactNode; action?: ReactNode; tabs?: ReactNode }) {
+export function PageHeader({ title, meta, chips, aside, action, tabs }: { title: string; meta?: ReactNode; chips?: ReactNode; aside?: ReactNode; action?: ReactNode; tabs?: ReactNode }) {
   return (
     <header className="ph2">
-      <div className="ph2-top"><h1>{title}</h1>{action && <div className="ph2-action">{action}</div>}</div>
+      <div className="ph2-top"><h1>{title}{meta && <span className="ph2-meta">{meta}</span>}</h1>{action && <div className="ph2-action">{action}</div>}</div>
       {(chips || aside) && <div className="ph2-row">{chips && <div className="ph2-chips">{chips}</div>}{aside}</div>}
       {tabs && <div className="ph2-tabs">{tabs}</div>}
     </header>

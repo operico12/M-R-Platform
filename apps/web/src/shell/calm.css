@@ -1,0 +1,55 @@
+/* Calm board (docs/status-board.md). One size for data (14 px) and one for the title (28 px). Colour only for status.
+   No cards and no borders round sections; the space between them does the separating. Scoped under .calm. */
+.calm { display: grid; gap: 28px; font-size: 14px; font-weight: 400; }
+.calm .ph2 { margin: 0; }
+.calm .ph2 h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.calm .ph2-meta { font-size: 14px; font-weight: 400; color: var(--text-2); }
+.calm .ph2-meta::before { content: '·'; margin-right: 6px; }
+.calm .is-stale { color: var(--sched); }
+.calm .linkish { font-size: 14px; color: var(--text-2); }
+.calm .g { color: var(--text-2); }
+.calm .btn { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--surface); box-shadow: var(--lift); font-weight: 400; font-size: 14px; display: inline-flex; align-items: center; text-decoration: none; color: var(--text); }
+
+/* A small status dot: green up, red unscheduled, amber scheduled. */
+.sd { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: 0; background: var(--stale); }
+.sd-run { background: var(--run); } .sd-down { background: var(--down); } .sd-sched { background: var(--sched); }
+
+.cb-top { display: grid; gap: 12px; }
+.cb-sum { display: flex; gap: 8px 36px; flex-wrap: wrap; }
+.cb-sum a { color: inherit; text-decoration: none; }
+.cb-sum a:hover { text-decoration: underline; }
+.cb-bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; gap: 2px; }
+.cb-bar span { min-width: 3px; }
+.b-in { background: var(--run); } .b-sb { background: var(--standby); } .b-pk { background: var(--stale); } .b-sc { background: var(--sched); } .b-un { background: var(--down); }
+
+.cb-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.cb-filters select, .cb-filters input { height: 34px; border-radius: 999px; border: 0; background: var(--surface); box-shadow: var(--lift); padding: 0 14px; font-size: 14px; }
+.cb-filters input { min-width: 260px; flex: 1; max-width: 360px; }
+.cb-filters .pilltabs { max-width: 100%; }
+
+.cb-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cb-table th { position: static; background: none; color: var(--text-2); font-weight: 400; font-size: 14px; text-align: left; padding: 0 14px 10px 0; border-bottom: 1px solid var(--border); }
+.cb-table td { padding: 13px 14px 13px 0; border-bottom: 1px solid var(--border); vertical-align: baseline; }
+.cb-table tbody tr { cursor: pointer; }
+.cb-table tbody tr:hover, .cb-table tbody tr:focus-visible { background: var(--surface); outline: none; }
+.cb-table tr.late { background: rgba(198, 40, 40, 0.09); }
+.cb-table .eta-late { color: var(--down); font-weight: 400; }
+.cb-empty { margin: 0; color: var(--text-2); }
+
+.cb-upline { border: 0; background: none; padding: 0; cursor: pointer; font-size: 14px; color: var(--text); display: inline-flex; gap: 10px; align-items: baseline; }
+.cb-upline:hover { text-decoration: underline; }
+.cb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px 16px; margin-top: 16px; }
+.cb-tiles a { display: flex; align-items: baseline; gap: 0; padding: 6px 0; color: var(--text); text-decoration: none; white-space: nowrap; }
+.cb-tiles a .g { margin-left: 8px; font-size: 14px; }
+.cb-tiles a:hover { text-decoration: underline; }
+
+/* The unit panel slides in from the right in the new layout (the classic layout keeps its centred dialog). */
+.shell2 .sheet { top: 0; right: 0; left: auto; transform: none; height: 100vh; max-height: none; width: min(520px, 100vw); border-radius: 24px 0 0 24px; animation: panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes panel-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .shell2 .sheet { animation: none; } }
+@media (max-width: 760px) {
+  .cb-table thead { display: none; }
+  .cb-table, .cb-table tbody, .cb-table tr, .cb-table td { display: block; }
+  .cb-table tr { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .cb-table td { padding: 2px 0; border: 0; }
+}

@@ -123,3 +123,24 @@ Code: `packages/core/src/board-extras.ts` (`shiftSummary`, `lineTimers`) with te
 - **Sub-status chips** for a down group carry the group: "Unscheduled · In repair", "Scheduled · In repair".
 - **Operational units in use with nothing open** are a compact tile grid (unit number and up time, click to open) instead of one row each; "Show as rows" switches
   back. Down, standby, parked, proposed and flagged units keep full rows. With Group by, each group has its own tile block.
+
+## Calm board (icon-rail layout only, Ope, 7 Dec 2026)
+
+In the new layout (`?shell=new`, [shell.md](shell.md)) the Status board is a quieter page. The classic board above is unchanged, and TV mode still uses it.
+Ope's reason: the same numbers showed three or four times (header pills, gauge, colour bar, four status cards, This shift).
+
+Top to bottom:
+
+1. **One header line:** `Status board · Site time 12:13 · Synced 11:46 (amber when the data is over 15 minutes old) · Refresh`, and a TV wall button.
+2. **One summary strip, plain numbers:** Up, Down (with the unscheduled and scheduled counts), PA today, Alerts. Up is the Operational status (in use, standby and parked), Down is
+   scheduled plus unscheduled, PA today is "PA so far today" of the shift summary (KPI dictionary PA), Alerts is the bell's count of open alert rules. The numbers follow the filters below.
+   A thin colour line under it shows the split, with no legend.
+3. **One filter row:** equipment type (a segmented control: All, Haul trucks, Loaders...), a Model list, and search (unit, problem, stage, place). The model chips, sub-status chips and Group by are gone.
+4. **The down units, longest down first:** Unit, Problem, Stage, Where, Down for, ETA. A row is red when its ETA has passed or is missing past the site's limit (`etaMissed`).
+   Pressing a row opens the unit's panel from the right (Stage, Move, ETA, Switch type, Release, Void; link to the unit page). The row has no buttons.
+5. **Units that are up, folded into one line:** `103 operational · 2 standby (HT101, HT102) · 1 parked (DR106) ▸`. It opens to a tile grid (unit number and up time; standby and parked say so).
+6. **Gone from this page:** the Stop checks tile and list, This shift, the status cards, the shop lines strip, the legend. Down units' wait tags, and the End buttons for standby, waits and return to service,
+   are on the unit page (or in the panel), not on the board.
+
+Style: colour only for status (green up, red unscheduled, amber scheduled; amber for stale). One size for data (14 px), one for the title (28 px), no bold numbers, no cards or borders round sections.
+Code: `apps/web/src/shell/CalmBoard.tsx` and `calm.css`.
