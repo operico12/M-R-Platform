@@ -16,6 +16,7 @@ import type { CmResponse, OilSample } from '../condition.js';
 import { generateOil } from './oil.js';
 import type { JobPlanVersion, RcmMode } from '../rcm.js';
 import { generateRcm } from './rcm.js';
+import { defaultMajorComponents, defaultMajorFor, type MajorComponent } from '../component-structure.js';
 import type { Place } from '../places.js';
 import { failureText } from './text.js';
 import type { Asset, AssetLifecycleInterval, DownFlag, WorkOrder, LocationInterval, ShopLine, ShopLineClosure, SmuReading, Stage, StageInterval } from '../types.js';
@@ -86,6 +87,8 @@ export interface Dataset {
   fieldLocations: string[];
   /** The managed field locations (docs/places.md). */
   places: Place[];
+  /** The Admin's list of major components under each system (docs/component-structure.md). */
+  majorComponents: MajorComponent[];
   flags: DownFlag[];
   smu: SmuReading[];
   /** Work orders as the ERP would hold them. */
@@ -429,7 +432,8 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
 
   function releaseFor(sys: string, wo: string, det: 'operator' | 'pm' | 'inspection' | 'alarm') {
     const d = SYSTEMS[sys]!;
-    return { system: sys, component: pick(d.components), failureModes: [pick(d.modes)], repairSummary: `Repaired ${sys.toLowerCase()}`, workOrder: wo, detectionMethod: det };
+    const component = pick(d.components);
+    return { system: sys, majorComponent: defaultMajorFor(sys, component), component, failureModes: [pick(d.modes)], repairSummary: `Repaired ${sys.toLowerCase()}`, workOrder: wo, detectionMethod: det };
   }
 
   function failureFlag(a: Asset, s: number): DownFlag[] {
@@ -635,6 +639,7 @@ export function generateFleet(opts: SynthOptions = {}): Dataset {
     closures,
     fieldLocations: fieldNames,
     places: placeDefs.map((x, i) => ({ id: `place-${i + 1}`, siteId, ...x })),
+    majorComponents: defaultMajorComponents(siteId, (n) => `major-${n}`),
     flags,
     workOrders,
     smu: smu.sort((a, b) => ms(a.at) - ms(b.at)),

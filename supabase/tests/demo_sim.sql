@@ -68,12 +68,35 @@ do $$ declare n int; begin
   exception when insufficient_privilege then null; end;
 end $$;
 
+-- Major components: seeded once on a synthetic site, every released failure with a component gets one, refused elsewhere.
+do $$ declare n int; begin
+  n := demo_major_components('20000000-0000-0000-0000-000000000002');
+  if n <> 22 then raise exception 'demo_major_components made %, expected 22', n; end if;
+  if demo_major_components('20000000-0000-0000-0000-000000000002') <> 0 then raise exception 'seeded twice'; end if;
+  if exists (select 1 from down_flags where site_id = '20000000-0000-0000-0000-000000000002' and component is not null and major_component is null) then
+    raise exception 'a failure with a component has no major component';
+  end if;
+  if not exists (select 1 from down_flags where site_id = '20000000-0000-0000-0000-000000000002' and major_component is not null) then
+    raise exception 'no failure got a major component';
+  end if;
+  begin
+    perform demo_major_components('20000000-0000-0000-0000-000000000003');
+    raise exception 'seeded a real site';
+  exception when insufficient_privilege then null; end;
+end $$;
+
 -- App users cannot run it.
 set local role authenticated;
 do $$ begin
   begin
     perform demo_tick();
     raise exception 'an app user ran the simulator';
+  exception when insufficient_privilege then null; end;
+end $$;
+do $$ begin
+  begin
+    perform app_save_major_components('20000000-0000-0000-0000-000000000002', '[{"id":"20000000-0000-0000-0000-0000000000f1","system":"Engine","name":"Lube system"}]');
+    raise exception 'an app user with no role changed the component structure';
   exception when insufficient_privilege then null; end;
 end $$;
 rollback;
