@@ -281,7 +281,7 @@ function Live() {
       rememberSite(uid, chosen.site_id);
       setSite(chosen);
       if (chosen.mfa_required && !viewerOk.current) return setSt({ step: 'mfa_setup', siteName: chosen.site_name });
-      const loaded = await loadSite(chosen.site_id);
+      const loaded = await loadSite(chosen.site_id, /\(synthetic\)/.test(chosen.site_name));
       setSt((prev) => ({ step: 'ready', data: loaded, n: prev.step === 'ready' ? prev.n + 1 : 0 }));
     } catch (e) {
       setSt({ step: 'error', message: e instanceof Error ? e.message : String(e) });
