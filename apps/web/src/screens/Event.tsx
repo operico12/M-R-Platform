@@ -130,7 +130,7 @@ function TimeTable({ kind, a, fl }: { kind: 'stage' | 'location'; a: Asset; fl: 
     if (res.ok) { setEdit(null); setWhy(''); setErr(null); } else setErr(res.errors);
   };
   return (
-    <div className="table-wrap" style={{ maxHeight: 280 }}>
+    <div className="table-wrap">
       <table>
         <thead><tr><th>{kind === 'stage' ? 'Stage' : 'Place'}</th><th>From</th><th>To</th><th className="num">Time</th>{may && <th />}</tr></thead>
         <tbody>{rows.map(({ flag, i, r }) => {

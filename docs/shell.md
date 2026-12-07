@@ -49,3 +49,10 @@ becomes a floating bar along the bottom.
 
 Other pages keep their own headings and colours inside the new frame. The old Menu's pins and recent pages are not in the new layout (search and the
 last-used page in each area replace them for now). Both are for after Ope has chosen.
+
+## Torch light, no scrollers, Performance and Downtime as one page
+
+- **Rail:** dark pill (`#1c1f25`). The active area has no white circle. A teal torch (a glowing bar on the left edge and a beam widening to the right) slides between areas in 500 ms with a slight bounce, and the icon glows. The red alert dot, tooltips, keyboard access and routes are unchanged. On a phone the rail is along the bottom and the torch becomes a small glowing bar under the icon.
+- **Top bar:** dark pill of text tabs with the same teal light, softer, shining down from the top edge onto the selected tab. It slides between tabs, and the tabs rise in with a 55 ms stagger when the main area changes. Reduced motion: no slide, no bounce, no rise.
+- **No scrollers:** tables never scroll inside their own box; the page scrolls. (A very wide table can still scroll sideways.)
+- **Performance and Downtime** are one tab, Performance, with two views: Overview (three headline numbers, four smaller ones, then the charts in a grid) and Downtime and reliability (the old Downtime page). `#/analysis` links still work and open the second view. The classic layout keeps both pages.

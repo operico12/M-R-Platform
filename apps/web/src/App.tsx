@@ -19,6 +19,7 @@ import { Pack } from './screens/Pack';
 import { Projects } from './screens/Projects';
 import { RcaScreen } from './screens/Rca';
 import { Performance } from './screens/Performance';
+import { PerformanceHub } from './screens/PerformanceHub';
 import { ShopLines } from './screens/ShopLines';
 import { Places } from './screens/Places';
 import { EventPage } from './screens/Event';
@@ -82,8 +83,8 @@ function Shell() {
     case 'unit': page = <UnitPage id={arg ?? ''} />; break;
     case 'history': page = <History />; break;
     case 'event': page = <EventPage id={arg ?? ''} />; break;
-    case 'performance': page = <Performance />; break;
-    case 'analysis': page = <Analysis query={query} />; break;
+    case 'performance': page = newShellOn() ? <PerformanceHub view="overview" query={query} /> : <Performance />; break;
+    case 'analysis': page = newShellOn() ? <PerformanceHub view="downtime" query={query} /> : <Analysis query={query} />; break;
     case 'explore': page = <Explorer query={query} />; break;
     case 'components': page = <Components arg={arg || undefined} query={query} />; break;
     case 'condition': page = <Condition arg={arg || undefined} sub={sub || undefined} query={query} />; break;

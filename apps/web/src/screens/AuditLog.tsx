@@ -89,7 +89,7 @@ export function AuditLogPage() {
       <p className="small muted">{rows.length} {rows.length === 1 ? 'change' : 'changes'}{rows.length > SHOW ? `, showing the newest ${SHOW}. Narrow the filters or export to see them all.` : ''}</p>
 
       {rows.length ? (
-        <div className="table-wrap" style={{ maxHeight: 640 }}>
+        <div className="table-wrap">
           <table>
             <thead><tr><th>Entered</th><th>Who</th><th>Record</th><th>Action</th><th>Reason</th><th>Changes</th></tr></thead>
             <tbody>{rows.slice(0, SHOW).map((r, i) => {

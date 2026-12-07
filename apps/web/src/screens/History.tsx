@@ -114,7 +114,7 @@ function EventsHistory() {
         <label className="small"><input type="checkbox" checked={voided} onChange={(e) => { setVoided(e.target.checked); reset(); }} /> Include voided and proposed</label>
       </div>
       <p className="small muted" style={{ margin: 0 }}>{shown.length} events · {fmtHours(totalDown)} down · click a row to open the event</p>
-      <div className="table-wrap" style={{ maxHeight: 'none' }}>
+      <div className="table-wrap">
         <table>
           <thead><tr>
             {EV_COLUMNS.map((c) => (

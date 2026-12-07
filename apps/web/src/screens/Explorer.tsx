@@ -383,7 +383,7 @@ function Drill({ title, rows, onClose }: { title: string; rows: EventRow[]; onCl
           <button className="btn" onClick={onClose}>Close</button>
         </div>
       </div>
-      <div className="table-wrap" style={{ maxHeight: 420, overflow: 'auto' }}>
+      <div className="table-wrap">
         <table className="small">
           <thead><tr><th>Unit</th><th>Start</th><th>System</th><th>Component</th><th>Shift</th><th>Where</th><th>Down h</th><th>Repair h</th><th>Wait h</th></tr></thead>
           <tbody>

@@ -130,7 +130,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; font-size: 13px; }
 td.num, th.num { text-align: right; }
-.table-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.table-wrap { overflow-x: auto; overflow-y: visible; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 
 /* ---------- buttons and forms ---------- */
 .btn { min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 600; }

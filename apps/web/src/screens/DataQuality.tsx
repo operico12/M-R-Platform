@@ -40,7 +40,7 @@ export function DataQuality() {
       <section className="card">
         <h3>Active alerts ({alerts.length})</h3>
         {alerts.length === 0 ? <p className="small muted">None.</p> : (
-          <div className="table-wrap" style={{ maxHeight: 320 }}>
+          <div className="table-wrap">
             <table>
               <thead><tr><th>Alert</th><th>Unit</th><th>Since</th><th>Goes to</th></tr></thead>
               <tbody>{alerts.map((a, i) => <tr key={i}><td>{a.message}</td><td>{unit(a.unitId)}</td><td>{siteTime(a.since, tz, true)}</td><td>{a.goesTo.join(', ')}</td></tr>)}</tbody>

@@ -3,7 +3,7 @@
 // Reusable: it knows the menu data from @mr/core and nothing about any one screen.
 
 import { SHELL_AREAS, activeTab, areaForRoute, searchPages, tabsForArea, type ShellAreaId } from '@mr/core';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { PageTransition, setShell, themeReveal } from './motion';
 import { PillTabs } from './PillTabs';
@@ -87,11 +87,23 @@ export function Shell2({ hash, hidden = [], alertCount, status, user, account, t
     return t.find((x) => x.href === last.current[id])?.href ?? t[0]?.href ?? '#/board';
   };
 
+  // The torch: one light that slides to the pressed area (measured, so it follows the layout).
+  const rail = useRef<HTMLElement>(null);
+  const [torchY, setTorchY] = useState<number | null>(null);
+  const [torchOn, setTorchOn] = useState(false);
+  useLayoutEffect(() => {
+    const el = rail.current?.querySelector<HTMLElement>('.rail-btn.on');
+    setTorchY(el ? el.offsetTop : null);
+    const t = requestAnimationFrame(() => setTorchOn(true));
+    return () => cancelAnimationFrame(t);
+  }, [area.id]);
+
   const toggleTheme = () => themeReveal(() => onTheme(theme === 'dark' ? 'light' : 'dark'));
 
   return (
     <div className="shell2">
-      <nav className="rail" aria-label="Main areas">
+      <nav className={`rail${torchOn ? ' rail-anim' : ''}`} aria-label="Main areas" ref={rail}>
+        {torchY !== null && <span className="rail-torch" aria-hidden="true" style={{ transform: `translateY(${torchY}px)` }} />}
         <RailSearch />
         <span className="rail-sep" aria-hidden="true" />
         {SHELL_AREAS.map((a) => (
@@ -106,7 +118,7 @@ export function Shell2({ hash, hidden = [], alertCount, status, user, account, t
         <div className="s2-top">
           <a className="s2-logo" href="#/board" aria-label="M&R Platform, Status board"><span className="mark">M&amp;R</span><span className="word">Platform</span></a>
           <div className="s2-tabs">
-            <PillTabs label={`${area.label} pages`} active={lit} tabs={tabs.map((t) => ({ id: t.href, label: t.label, href: t.href }))} />
+            <PillTabs key={area.id} torch rise label={`${area.label} pages`} active={lit} tabs={tabs.map((t) => ({ id: t.href, label: t.label, href: t.href }))} />
           </div>
           <div className="s2-cluster">
             <span className={`status-chip sc-${status.tone}`} title={status.title}>

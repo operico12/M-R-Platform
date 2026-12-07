@@ -113,7 +113,7 @@ export function LevelsView({ a, mode }: { a: FilteredAnalysis; mode: 'jack' | 'p
         {hidden.size > 0 && <span className="small">Hidden: {[...hidden].map((k) => <button key={k} className="chip" style={{ minHeight: 28 }} title="Show again" onClick={() => { const s = new Set(hidden); s.delete(k); setHidden(s); }}>{k} ×</button>)}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 300px) minmax(0, 1fr)', gap: 12, marginTop: 8 }} className="levels-grid">
-        <div style={{ border: '1px solid var(--border)', borderRadius: 6, maxHeight: 420, overflow: 'auto' }}>
+        <div style={{ border: '1px solid var(--border)', borderRadius: 6 }}>
           <div className="row small muted" style={{ justifyContent: 'space-between', padding: '4px 8px', borderBottom: '1px solid var(--border)' }}><span>Hierarchy</span><span>Events / h</span></div>
           <div className="row" style={{ borderBottom: '1px solid var(--border)', minHeight: 32, padding: '0 8px', background: sel.length === 0 ? 'var(--brand-bg, rgba(0,0,0,.06))' : undefined }}>
             <button style={{ all: 'unset', cursor: 'pointer', flex: 1, fontSize: 13, fontWeight: 600 }} onClick={() => setSel([])}>All systems</button>
