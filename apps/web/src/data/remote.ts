@@ -206,10 +206,13 @@ async function rpcRetry(fn: string, args: Record<string, unknown>) {
   return r.error?.code === '57014' ? remote!.rpc(fn, args) : r;
 }
 
-export async function loadSite(siteId: string): Promise<Loaded> {
+/** A synthetic demo site only has about four months of history, so its main load asks for 150 days, not 400 (a lighter, faster load). */
+export const DEMO_SINCE_DAYS = 150;
+
+export async function loadSite(siteId: string, demo = false): Promise<Loaded> {
   const since = new Date(Date.now() - 730 * 864e5).toISOString();
   const [main, imp, proj, wk, ans, appr, anl, vw, cmp, cond, rcmr, plnt, sds] = await Promise.all([
-    rpcRetry('app_load', { p_site: siteId }), rpcRetry('app_load_improve', { p_site: siteId }), rpcRetry('app_load_projects', { p_site: siteId }),
+    rpcRetry('app_load', demo ? { p_site: siteId, p_since: new Date(Date.now() - DEMO_SINCE_DAYS * 864e5).toISOString() } : { p_site: siteId }), rpcRetry('app_load_improve', { p_site: siteId }), rpcRetry('app_load_projects', { p_site: siteId }),
     rpcRetry('app_load_work', { p_site: siteId }),
     rpcRetry('app_load_alert_answers', { p_site: siteId }),
     rpcRetry('app_load_approvals', { p_site: siteId }),
