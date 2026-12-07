@@ -67,14 +67,7 @@ export function Plant({ query }: { query: string }) {
   const eq = q.get('eq');
   const open = picked ?? (eq ? p.equipment.find((a) => a.id === eq) ?? null : null);
   const close = () => { setOpen(null); if (eq) window.location.hash = '#/plant'; };
-  if (!p.nodes.filter((n) => !n.retiredAt).length && tab !== 'structure') {
-    return (
-      <div className="stack">
-        <div className="page-head"><h2>Plant overview</h2></div>
-        <p className="card">No plant structure at this site yet. An admin sets up plants, areas, circuits and redundancy groups on the <a href="#/plant?tab=structure">Structure</a> tab. The demo shows a synthetic concentrator.</p>
-      </div>
-    );
-  }
+  const empty = !p.nodes.filter((n) => !n.retiredAt).length;
   return (
     <div className="stack">
       <div className="page-head">
@@ -84,6 +77,13 @@ export function Plant({ query }: { query: string }) {
       <div className="chips" role="tablist">
         {TABS.map(([k, l]) => <a key={k} role="tab" className="chip" aria-pressed={tab === k} aria-selected={tab === k} href={`#/plant?tab=${k}`} style={{ minHeight: 40, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>{l}</a>)}
       </div>
+      {empty && tab !== 'structure' && (
+        <div className="card stack">
+          <p style={{ margin: 0 }}>No plant structure at this site yet. Plants, areas, circuits and redundancy groups are set up on the Structure tab.{can(app.actor, 'edit_shop_structure') ? '' : ' Only an admin can set them up.'}</p>
+          <div><a className="btn primary" href="#/plant?tab=structure" style={{ textDecoration: 'none' }}>Set up plant structure</a></div>
+        </div>
+      )}
+      {empty && tab !== 'structure' ? null : <>
       {tab === 'overview' && <Overview tree={tree} onOpen={setOpen} />}
       {tab === 'shutdowns' && <ShutdownsTab tree={tree} />}
       {tab === 'rounds' && <RoundsTab key={`${q.get('route') ?? ''}${q.get('round') ?? ''}`} tree={tree} routeId={q.get('route') ?? undefined} roundId={q.get('round') ?? undefined} />}
@@ -92,6 +92,7 @@ export function Plant({ query }: { query: string }) {
       {tab === 'kpis' && <KpisTab tree={tree} />}
       {tab === 'historian' && <HistorianTab tree={tree} />}
       {tab === 'settings' && <SettingsTab />}
+      </>}
       {open && <FlagSheet asset={open} onClose={close} />}
     </div>
   );
