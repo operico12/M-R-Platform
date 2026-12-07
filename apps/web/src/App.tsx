@@ -34,6 +34,9 @@ import { DEMO_SITES, rememberSite, rememberedSite, type SiteChoice } from './dat
 import { switcherOrder } from '@mr/core';
 import { AppProvider, useApp } from './store';
 import { Menu } from './Menu';
+import { Shell2 } from './shell/Shell2';
+import { StatusHeader } from './shell/StatusHeader';
+import { newShellOn, setShell } from './shell/motion';
 
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/board');
@@ -112,7 +115,67 @@ function Shell() {
 
   const me = app.users.find((u) => u.id === app.actor.userId);
 
+  const accountPanel = (
+    <div className="menu-foot">
+      {app.mode === 'demo' ? (
+        <label>
+          Viewing as (demo)
+          <select value={app.actor.role} onChange={(e) => app.setRole(e.target.value as Role)}>
+            {ROLES.map(([r, l]) => <option key={r} value={r}>{r === 'admin' && app.accessSettings.testMode ? `${l} (full access)` : l}</option>)}
+          </select>
+        </label>
+      ) : (
+        <div className="small">
+          Signed in{me ? <> as <strong>{me.name || me.email}</strong></> : null}
+          {mayTestAs(app.ownRole, app.accessSettings) ? (
+            <label>
+              Testing as (test mode)
+              <select value={app.actor.role} onChange={(e) => { void app.setTestRole(e.target.value as Role).then((err) => { if (err) alert(err); }); }}>
+                {ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}
+              </select>
+              {app.actor.fullAccess && <span className="muted">Admin has full control: every action, every area.</span>}
+            </label>
+          ) : <div>Role: {ROLES.find(([r]) => r === app.actor.role)?.[1]}</div>}
+          {app.signOut && <button className="btn" style={{ marginTop: 8, width: '100%', minHeight: 40 }} onClick={app.signOut}>Sign out</button>}
+        </div>
+      )}
+      <a className="menu-foot-link" href="#/account">Account settings</a>
+    </div>
+  );
   if (tv) return <div className="tv"><main>{page}</main></div>;
+
+  if (newShellOn()) {
+    const stale = Date.parse(app.now) - Date.parse(app.lastSync) > 15 * 60_000;
+    const hidden = app.plant.nodes.length === 0 && app.actor.role !== 'admin' && !app.actor.fullAccess ? ['#/plant'] : [];
+    return (
+    <>
+      <Shell2
+        hash={hash}
+        hidden={hidden}
+        alertCount={openCount}
+        status={{
+          label: `${app.ds.site.name} · ${app.mode === 'demo' ? 'Demo' : stale ? 'Stale' : 'Live'}`, tone: stale ? 'stale' : 'ok',
+          title: stale ? 'The data is more than 15 minutes old' : 'The data is up to date',
+          sites: app.sites.map((x) => ({ id: x.id, name: x.name })), siteId: app.ds.site.id, onSite: app.switchSite,
+        }}
+        user={{ name: me?.name || me?.email || ROLES.find(([r]) => r === app.actor.role)?.[1] || 'You' }}
+        account={accountPanel}
+        theme={app.theme}
+        onTheme={app.setTheme}
+        header={path === 'board' || path === '' ? <StatusHeader /> : undefined}
+      >
+        {app.syncError && (
+          <div className="errors sync-error" role="alert">
+            <strong>Not saved:</strong> {app.syncError}. The page has reloaded what the database holds.{' '}
+            <button className="btn" onClick={app.clearSyncError}>OK</button>
+          </div>
+        )}
+        {page}
+      </Shell2>
+      <CalcPalette />
+    </>
+    );
+  }
 
   return (
     <div className="shell">
@@ -137,33 +200,7 @@ function Shell() {
         )}
         theme={app.theme}
         onTheme={app.setTheme}
-        account={(
-          <div className="menu-foot">
-            {app.mode === 'demo' ? (
-              <label>
-                Viewing as (demo)
-                <select value={app.actor.role} onChange={(e) => app.setRole(e.target.value as Role)}>
-                  {ROLES.map(([r, l]) => <option key={r} value={r}>{r === 'admin' && app.accessSettings.testMode ? `${l} (full access)` : l}</option>)}
-                </select>
-              </label>
-            ) : (
-              <div className="small">
-                Signed in{me ? <> as <strong>{me.name || me.email}</strong></> : null}
-                {mayTestAs(app.ownRole, app.accessSettings) ? (
-                  <label>
-                    Testing as (test mode)
-                    <select value={app.actor.role} onChange={(e) => { void app.setTestRole(e.target.value as Role).then((err) => { if (err) alert(err); }); }}>
-                      {ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}
-                    </select>
-                    {app.actor.fullAccess && <span className="muted">Admin has full control: every action, every area.</span>}
-                  </label>
-                ) : <div>Role: {ROLES.find(([r]) => r === app.actor.role)?.[1]}</div>}
-                {app.signOut && <button className="btn" style={{ marginTop: 8, width: '100%', minHeight: 40 }} onClick={app.signOut}>Sign out</button>}
-              </div>
-            )}
-            <a className="menu-foot-link" href="#/account">Account settings</a>
-          </div>
-        )}
+        account={<>{accountPanel}<button type="button" className="linkish small" style={{ padding: '0 12px 12px' }} onClick={() => setShell('new')}>Try the new layout</button></>}
       />
       <main>
         {app.syncError && (
