@@ -411,7 +411,7 @@ function Codes() {
         </div>
         <p className="small muted">{allowed ? 'Codes are retired, never deleted, so old flags keep their reason.' : permission(app.actor, 'edit_codes') === 'propose' ? 'Code change proposals come later. The Admin makes changes for now.' : 'Only the Admin can change codes.'}</p>
         {edit && <CodeForm code={edit === 'new' ? null : edit} onDone={() => setEdit(null)} />}
-        <div className="table-wrap" style={{ maxHeight: 360 }}>
+        <div className="table-wrap">
           <table>
             <thead><tr><th>Code</th><th>Label</th><th>For</th><th>Maximo code</th><th /></tr></thead>
             <tbody>{live.map((c) => (

@@ -119,7 +119,7 @@ export function Imports() {
               </div>
 
               {preview.issues.length > 0 && (
-                <div className="table-wrap" style={{ maxHeight: 300 }}>
+                <div className="table-wrap">
                   <table>
                     <thead><tr><th>Row</th><th>Result</th><th>Check</th><th>Detail</th></tr></thead>
                     <tbody>

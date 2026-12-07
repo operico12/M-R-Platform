@@ -59,7 +59,7 @@ export function Performance() {
   const exportPack = () => downloadCsv(`weekly-pack-${last.w.label.replace(' ', '-')}.csv`, packRows(series, app.ds.assets.length));
 
   return (
-    <div className="stack">
+    <div className="stack perf">
       <div className="page-head">
         <h2>Performance · Haul trucks</h2>
         <span className="muted small">Week of {last.w.label} (last complete week) · site time zone {tz}</span>
@@ -68,20 +68,22 @@ export function Performance() {
       </div>
       <div className="trust"><span>Last sync {siteTime(app.lastSync, tz, true)}</span><span>Source: down flags + SMU readings</span></div>
 
-      <div className="grid kpis">
+      <div className="perf-hero">
         <Kpi id="pa" label="Physical availability" v={fmtPct(last.k.pa)} d={delta(last.k.pa, prev.k.pa)} rag={coreRag('pa', last.k.pa, app.targetOf('pa'))} target={`Target ${fmtPct(TARGETS.pa, 0)}`} />
         <Kpi id="util" label="Utilisation" v={fmtPct(last.k.utilisation)} d={delta(last.k.utilisation, prev.k.utilisation)} rag={coreRag('utilisation', last.k.utilisation, app.targetOf('utilisation'))} target={`Target ${fmtPct(TARGETS.utilisation, 0)}`} />
+        <Kpi id="mtbf" label="MTBF (op. h)" v={fmtNum(last.k.mtbf, 0)} d={`${last.k.failures} failures, ${last.k.minorStops} minor stops`} />
+      </div>
+      <div className="perf-kpis">
         <Kpi id="utilTime" label="Utilisation (time)" v={fmtPct(last.k.utilisationTime)} d={`${delta(last.k.utilisationTime, prev.k.utilisationTime)} · standby ${fmtHours(last.k.recordedStandbyHours)}`} />
         <Kpi id="oeeAvail" label="Availability (OEE)" v={fmtPct(last.k.oeeAvailability)} d={`Uptime ${fmtHours(last.k.uptimeHours)} · down ${fmtHours(last.k.downHours)} · idle ${fmtHours(last.k.recordedStandbyHours)}`} />
-        <Kpi id="mtbf" label="MTBF (op. h)" v={fmtNum(last.k.mtbf, 0)} d={`${last.k.failures} failures, ${last.k.minorStops} minor stops`} />
         <Kpi id="mttr" label="MTTR" v={fmtHours(last.k.mttr)} d={`${last.k.repairs} repairs`} flag={unsettled('mttrDenominator')?.question} />
         <Kpi id="mdt" label="Mean downtime" v={fmtHours(last.k.meanDowntime)} d={`Gap to MTTR = logistics: ${fmtHours((last.k.meanDowntime ?? 0) - (last.k.mttr ?? 0))}`} flag={unsettled('meanDowntime')?.question} />
       </div>
 
-      <div className="grid two">
-        <section className="card">
+      <div className="perf-charts">
+        <section className="card pc-trend">
           <h3>PA and utilisation by week</h3>
-          <div style={{ height: 260 }}>
+          <div style={{ height: 310 }}>
             <ResponsiveContainer>
               <LineChart data={trend} margin={{ top: 8, right: 16, bottom: 0, left: -10 }}>
                 <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
@@ -99,9 +101,9 @@ export function Performance() {
           <p className="small muted">The last point is the current, partial week.</p>
         </section>
 
-        <section className="card">
+        <section className="card pc-sys">
           <h3>Unscheduled downtime by system, last 4 weeks <a className="small" href="#/analysis?type=unscheduled">Filter and drill down →</a></h3>
-          <div style={{ height: 260 }}>
+          <div style={{ height: 310 }}>
             <ResponsiveContainer>
               <ComposedChart data={pareto.map((r) => ({ system: r.key, hours: Math.round(r.hours), cumulative: Math.round(r.cumulative * 100) }))} margin={{ top: 8, right: 0, bottom: 40, left: -10 }}>
                 <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
@@ -116,7 +118,7 @@ export function Performance() {
           </div>
         </section>
 
-        <section className="card">
+        <section className="card pc-third">
           <h3>Where downtime goes, last 4 weeks</h3>
           <div style={{ height: 240 }}>
             <ResponsiveContainer>
@@ -132,7 +134,7 @@ export function Performance() {
           <p className="small muted">In repair is wrench time; every other stage is waiting.</p>
         </section>
 
-        <section className="card">
+        <section className="card pc-third">
           <h3>Standby by reason, last 4 weeks</h3>
           {sbRows.length === 0 ? <p className="muted small">No standby flags in the last 4 weeks. Raise one from a unit on the status board.</p> : (
             <div style={{ height: 240 }}>
@@ -150,7 +152,7 @@ export function Performance() {
           <p className="small muted">Operating delays {fmtHours(sb28.byKind.operating_delay)}, standby {fmtHours(sb28.byKind.standby)}. Standby does not change PA.</p>
         </section>
 
-        <section className="card">
+        <section className="card pc-third">
           <h3>Waiting for, last 4 weeks</h3>
           {wtRows.length === 0 ? <p className="muted small">No wait tags in the last 4 weeks. Mark what a down unit is waiting for from its card on the status board.</p> : (
             <div style={{ height: 240 }}>
@@ -171,7 +173,7 @@ export function Performance() {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card pc-bad">
           <h3>Bad actors, last 4 weeks</h3>
           <table>
             <thead><tr><th>Unit</th><th className="num">Unsched. down</th><th className="num">Failures</th><th className="num">PA</th></tr></thead>

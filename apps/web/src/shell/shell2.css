@@ -13,14 +13,20 @@
 :root:not([data-theme='dark']) body:has(.shell2) { background: #eceef2; }
 
 /* ---------- rail ---------- */
-.rail { position: fixed; z-index: 40; left: 16px; top: 50%; transform: translateY(-50%); width: 56px; padding: 12px 0; border-radius: 28px; background: #14161b;
+.rail { position: fixed; z-index: 40; left: 16px; top: 50%; transform: translateY(-50%); width: 56px; padding: 12px 0; border-radius: 28px; background: #1c1f25;
   display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28); }
 .rail-sep { width: 24px; height: 1px; background: rgba(255, 255, 255, 0.14); margin: 4px 0; }
 .rail-btn { position: relative; width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; color: #9aa1ac; display: grid; place-items: center; cursor: pointer; text-decoration: none; transition: background 0.2s, color 0.2s; }
 .rail-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-.rail-btn.on { background: #fff; color: #0b0b0d; }
+.rail-btn.on { background: none; color: #d9fff1; }
+.rail-btn.on svg { filter: drop-shadow(0 0 6px #7ef0c8); }
+/* The torch, turned sideways: a glowing bar on the rail's left edge and a soft beam widening to the right across the icon. */
+.rail-torch { position: absolute; left: 0; top: 0; width: 56px; height: 44px; pointer-events: none; z-index: 0; }
+.rail-anim .rail-torch { transition: transform 0.5s cubic-bezier(0.34, 1.5, 0.64, 1); }
+.rail-torch::before { content: ''; position: absolute; left: 3px; top: 0; width: 50px; height: 44px; background: linear-gradient(90deg, rgba(126, 240, 200, 0.55), rgba(126, 240, 200, 0)); clip-path: polygon(0 28%, 100% 0, 100% 100%, 0 72%); }
+.rail-torch::after { content: ''; position: absolute; left: 0; top: 11px; width: 3px; height: 22px; border-radius: 0 3px 3px 0; background: #7ef0c8; box-shadow: 0 0 10px 2px rgba(126, 240, 200, 0.7); }
 .rail-btn:focus-visible { outline: 3px solid #8fb3e0; outline-offset: 2px; }
-.rail .dot, .s2-cluster .dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #14161b; }
+.rail .dot, .s2-cluster .dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #1c1f25; }
 .s2-cluster .dot { top: 8px; right: 9px; box-shadow: 0 0 0 2px var(--surface); }
 [data-tip]::after { content: attr(data-tip); position: absolute; left: calc(100% + 14px); top: 50%; transform: translate(-4px, -50%); background: #14161b; color: #fff; font-size: 12px; font-weight: 600;
   padding: 6px 10px; border-radius: 8px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; z-index: 70; }
@@ -71,11 +77,23 @@
 .pt-sm .pt-tab { height: 30px; padding: 0 12px; font-size: 13px; }
 .pt-sm .pt-blobs { top: 3px; bottom: 3px; }
 
+/* The top bar: dark, with the same teal light but softer, shining down from the top edge onto the selected tab. */
+.pilltabs.pt-torchwrap { background: #1c1f25; }
+.pt-torchwrap .pt-tab { color: #9aa1ad; }
+.pt-torchwrap .pt-tab:hover { color: #fff; }
+.pt-torchwrap .pt-tab.on { color: #d9fff1; text-shadow: 0 0 10px rgba(126, 240, 200, 0.4); }
+.pt-torch { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 0; }
+.pt-anim .pt-torch { transition: transform 0.45s cubic-bezier(0.34, 1.35, 0.64, 1), width 0.3s ease; }
+.pt-torch::before { content: ''; position: absolute; left: 6%; right: 6%; top: 0; bottom: 0; background: linear-gradient(180deg, rgba(126, 240, 200, 0.24), rgba(126, 240, 200, 0)); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+.pt-torch::after { content: ''; position: absolute; left: 28%; right: 28%; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: #7ef0c8; opacity: 0.85; box-shadow: 0 0 8px 1px rgba(126, 240, 200, 0.45); }
+.pt-rise .pt-tab { animation: tab-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes tab-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
 /* ---------- page ---------- */
 .s2-page { padding: 22px 28px 48px 8px; min-width: 0; }
 .shell2 .card { border-color: transparent; box-shadow: var(--lift); border-radius: 18px; }
 :root[data-theme='dark'] .shell2 .card { border-color: var(--border); }
-.shell2 .table-wrap { border-radius: 14px; }
+.shell2 .table-wrap { border-radius: 14px; max-height: none !important; overflow-y: visible; }
 .shell2 .btn.primary, .pill-red { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); border-radius: 999px; }
 .shell2 .board > .page-head h2, .shell2 .board > .page-head a[href^='#/tv'] { display: none; }
 /* Active chips are black, like the active tab; charts keep their own colours. */
@@ -129,7 +147,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .page-swap.leaving, .page-swap.entering, .rise, .entering tbody tr { animation: none !important; transition: none !important; }
-  .pt-blob, .rail-btn, .pt-tab, [data-tip]::after { transition: none !important; }
+  .pt-blob, .rail-btn, .pt-tab, [data-tip]::after, .rail-torch, .pt-torch { transition: none !important; }
+  .pt-rise .pt-tab { animation: none !important; }
 }
 
 /* ---------- tablet and phone ---------- */
@@ -148,9 +167,32 @@
   .shell2 { padding-left: 0; padding-bottom: 88px; }
   .rail { top: auto; bottom: 12px; left: 12px; right: 12px; transform: none; width: auto; height: 60px; padding: 0 10px; flex-direction: row; justify-content: space-around; border-radius: 30px; }
   .rail-sep { display: none; }
+  .rail-torch { display: none; }
+  .rail-btn.on::after { content: ''; position: absolute; bottom: 2px; width: 18px; height: 3px; border-radius: 3px; background: #7ef0c8; box-shadow: 0 0 8px rgba(126, 240, 200, 0.7); }
   .rail-btn { width: 40px; height: 40px; }
   [data-tip]::after { display: none; }
   .pop-search { left: 0; top: auto; bottom: calc(100% + 12px); }
   .s2-page, .s2-top { padding-left: 14px; padding-right: 14px; }
   .s2-logo .word { display: none; }
 }
+
+/* ---------- Performance and Downtime, one page ---------- */
+.perf-hubhead { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.perf-hubhead h1 { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
+.perf-hub .page-head > h2 { display: none; }
+.perf-hub .page-head { justify-content: flex-start; gap: 10px; flex-wrap: wrap; }
+.perf-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.perf-hero .kpi { padding: 22px 24px; }
+.perf-hero .kpi .value { font-size: 44px; line-height: 1.05; }
+.perf-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.perf-kpis .kpi .value { font-size: 26px; }
+.perf .kpi .sub:last-child { display: none; }  /* the formula: it is the card's tooltip */
+.perf-charts { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.perf-charts > .card { margin: 0; min-width: 0; }
+.pc-trend { grid-column: span 7; } .pc-sys { grid-column: span 5; }
+.pc-third { grid-column: span 4; } .pc-bad { grid-column: span 12; }
+@media (max-width: 1180px) {
+  .perf-hero, .perf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pc-trend, .pc-sys, .pc-third { grid-column: span 12; }
+}
+@media (max-width: 640px) { .perf-hero, .perf-kpis { grid-template-columns: 1fr; } }

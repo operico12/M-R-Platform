@@ -2,16 +2,20 @@
 // slides to it (a measured transform, 300 ms, ease-out). With the liquid flag the pill is two blobs run through a
 // gooey SVG filter, so it stretches toward the target and flows into it. Reduced motion: the pill just jumps.
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { liquidOn, useReducedMotion } from './motion';
 
 export interface PillTab { id: string; label: ReactNode; href?: string }
 
-export function PillTabs({ tabs, active, onPick, size = 'md', label, liquid }: {
+export function PillTabs({ tabs, active, onPick, size = 'md', label, liquid, torch, rise }: {
   tabs: PillTab[]; active: string | undefined; onPick?: (id: string) => void; size?: 'md' | 'sm'; label: string; liquid?: boolean;
+  /** A dark bar with a soft teal torch shining down from its top edge onto the active tab (slides, with a slight bounce). */
+  torch?: boolean;
+  /** The tabs rise in one after another when the bar is first drawn. */
+  rise?: boolean;
 }) {
   const reduced = useReducedMotion();
-  const goo = !reduced && (liquid ?? liquidOn());
+  const goo = !torch && !reduced && (liquid ?? liquidOn());
   const wrap = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ x: number; w: number } | null>(null);
   const [ready, setReady] = useState(false);
@@ -52,24 +56,26 @@ export function PillTabs({ tabs, active, onPick, size = 'md', label, liquid }: {
   }, []);
 
   return (
-    <div className={`pilltabs pt-${size}${ready && !reduced ? ' pt-anim' : ''}${goo ? ' pt-goo' : ''}`} ref={wrap} role="tablist" aria-label={label}>
+    <div className={`pilltabs pt-${size}${torch ? ' pt-torchwrap' : ''}${rise && !reduced ? ' pt-rise' : ''}${ready && !reduced ? ' pt-anim' : ''}${goo ? ' pt-goo' : ''}`} ref={wrap} role="tablist" aria-label={label}>
       {goo && (
         <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
           <filter id="mr-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b" /><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" /></filter>
         </svg>
       )}
-      {box && (
+      {box && torch && <span className="pt-torch" aria-hidden="true" style={{ transform: `translateX(${box.x}px)`, width: box.w }} />}
+      {box && !torch && (
         <span className="pt-blobs" aria-hidden="true">
           <span className="pt-blob pt-lead" style={{ transform: `translateX(${box.x}px)`, width: box.w }} />
           <span className="pt-blob pt-tail" style={{ transform: `translateX(${box.x}px)`, width: box.w }} />
         </span>
       )}
-      {tabs.map((t) => {
+      {tabs.map((t, i) => {
         const on = t.id === active;
+        const st = { '--i': i } as CSSProperties;
         const cls = `pt-tab${on ? ' on' : ''}`;
         return t.href
-          ? <a key={t.id} role="tab" aria-selected={on} aria-current={on ? 'page' : undefined} className={cls} href={t.href}>{t.label}</a>
-          : <button key={t.id} type="button" role="tab" aria-selected={on} className={cls} onClick={() => onPick?.(t.id)}>{t.label}</button>;
+          ? <a key={t.id} style={st} role="tab" aria-selected={on} aria-current={on ? 'page' : undefined} className={cls} href={t.href}>{t.label}</a>
+          : <button key={t.id} style={st} type="button" role="tab" aria-selected={on} className={cls} onClick={() => onPick?.(t.id)}>{t.label}</button>;
       })}
     </div>
   );

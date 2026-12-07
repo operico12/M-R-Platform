@@ -282,7 +282,7 @@ export function UnitPage({ id }: { id: string }) {
       <section className="card">
         <h3>Open work orders ({openWos.length})</h3>
         {openWos.length === 0 ? <p className="small muted">None open in the ERP.</p> : (
-          <div className="table-wrap" style={{ maxHeight: 260 }}>
+          <div className="table-wrap">
             <table>
               <thead><tr><th>Work order</th><th>Type</th><th>Status</th><th>Priority</th><th>Description</th><th>Reported</th></tr></thead>
               <tbody>{openWos.map((w) => (
