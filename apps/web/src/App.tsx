@@ -35,7 +35,7 @@ import { switcherOrder } from '@mr/core';
 import { AppProvider, useApp } from './store';
 import { Menu } from './Menu';
 import { Shell2 } from './shell/Shell2';
-import { StatusHeader } from './shell/StatusHeader';
+import { CalmBoard } from './shell/CalmBoard';
 import { newShellOn, setShell } from './shell/motion';
 
 function useHash(): string {
@@ -74,7 +74,7 @@ function Shell() {
   let page;
   switch (path) {
     case 'tv':
-    case 'board': page = <Board tv={tv} query={query} />; break;
+    case 'board': page = !tv && newShellOn() ? <CalmBoard query={query} /> : <Board tv={tv} query={query} />; break;
     case 'lines': page = <ShopLines />; break;
     case 'places': page = <Places />; break;
     case 'plant': page = <Plant query={query} />; break;
@@ -162,7 +162,6 @@ function Shell() {
         account={accountPanel}
         theme={app.theme}
         onTheme={app.setTheme}
-        header={path === 'board' || path === '' ? <StatusHeader /> : undefined}
       >
         {app.syncError && (
           <div className="errors sync-error" role="alert">
