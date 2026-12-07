@@ -55,6 +55,19 @@ end $$;
 select demo_tick('20000000-0000-0000-0000-000000000002');
 select demo_tick('20000000-0000-0000-0000-000000000002');
 
+-- Demo plant: 16 nodes and 23 fixed-plant units placed under them, once only, never on a real site.
+do $$ declare n int; begin
+  n := demo_plant('20000000-0000-0000-0000-000000000002');
+  if n <> 39 then raise exception 'demo_plant made % rows, expected 39', n; end if;
+  if demo_plant('20000000-0000-0000-0000-000000000002') <> 0 then raise exception 'demo_plant ran twice'; end if;
+  if (select count(*) from assets where site_id = '20000000-0000-0000-0000-000000000002' and asset_class = 'fixed_plant') <> 23 then raise exception 'wrong equipment count'; end if;
+  if (select count(*) from plant_nodes where site_id = '20000000-0000-0000-0000-000000000002' and parent_id is null) <> 2 then raise exception 'expected two plants'; end if;
+  begin
+    perform demo_plant('20000000-0000-0000-0000-000000000003');
+    raise exception 'plant made on a real site';
+  exception when insufficient_privilege then null; end;
+end $$;
+
 -- App users cannot run it.
 set local role authenticated;
 do $$ begin

@@ -84,3 +84,10 @@ instead of those lines if the editor times out.
 
 Phase 3 data (components, oil, work orders) is not part of the lean seed; the full seed without `--lean` still has them
 but is large and does not move.
+
+## Demo plant (live demo site)
+
+`demo_plant(site)` (migration 42) gives a synthetic site the same concentrator as the file demo: two plants,
+areas, circuits and redundancy groups (16 nodes) and 23 pieces of fixed plant placed by functional location.
+It adds structure and equipment only, with no history, so run signals, delays and shutdowns start empty and the
+admin can add to them. It runs once per site, refuses a site that is not synthetic, and is not callable by app users.
