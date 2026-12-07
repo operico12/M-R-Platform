@@ -57,3 +57,9 @@ last-used page in each area replace them for now). Both are for after Ope has ch
 - **No scrollers:** tables never scroll inside their own box; the page scrolls. (A very wide table can still scroll sideways.)
 - **Performance** is one page: the weekly overview (three headline numbers, four smaller ones, then the charts) with the downtime summary under it. **Reliability** is its own tab. `#/analysis` links open the Performance page.
 - **Data** is no longer an area: Data import and Data quality are tabs under **Admin**. The rail has six areas.
+
+## No-sign-in demo link
+
+Add `?demo=1` to the app address (for example `https://your-app/?demo=1`) to open the built-in synthetic demo with no sign-in and no database,
+even on a deployment that has a database configured. It runs in the browser, so it loads at once and cannot time out. It opens in the new layout
+by default. The flag lasts for that browser tab; `?demo=0` ends it. Nothing typed in it is saved to any database.
