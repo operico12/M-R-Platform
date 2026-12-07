@@ -83,4 +83,6 @@ union all
 select 40, '20261205000003_demo_touch.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_touch'), 'function demo_touch'
 union all
 select 41, '20261206000001_statement_timeout.sql', exists(select 1 from pg_db_role_setting r join pg_roles o on o.oid = r.setrole where o.rolname = 'authenticated' and r.setconfig::text like '%statement_timeout%'), 'authenticated statement_timeout'
+union all
+select 42, '20261207000001_demo_plant.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_plant'), 'function demo_plant'
 order by 1;
