@@ -87,4 +87,6 @@ union all
 select 42, '20261207000001_demo_plant.sql', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='demo_plant'), 'function demo_plant'
 union all
 select 43, '20261207000002_demo_perf.sql', exists(select 1 from pg_db_role_setting r join pg_roles o on o.oid = r.setrole where o.rolname = 'authenticated' and r.setconfig::text like '%statement_timeout%') and exists(select 1 from pg_stat_user_tables where relname = 'down_flags' and last_analyze is not null), 'statements analysed'
+union all
+select 44, '20261208000001_major_components.sql', to_regclass('public.major_components') is not null, 'table major_components'
 order by 1;

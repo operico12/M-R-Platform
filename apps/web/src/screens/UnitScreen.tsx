@@ -1,6 +1,7 @@
 // Unit screen parts (docs/unit-screen.md): the stop now, repair details, assigned technicians,
 // investigation, notes and the unit's history. Screens call core commands only.
 
+import { MajorPick } from '../components/MajorPick';
 import {
   STAGE_LABELS, addNote, assignTechnician, assignable, clearInvestigation, technicianTotals, currentStage, lineName,
   historyBeforeEvent, historyOfEvent, parkUnit, returnToService, setRepairDetails, unassignTechnician, unitHistory, voidNote, can, hasRole,
@@ -93,7 +94,7 @@ export function RepairDetailsCard({ a, f, title }: { a: Asset; f: DownFlag; titl
       ) : (
         <div className="stack">
           {field('System', 'system', seen.sys)}
-          {field('Major component', 'majorComponent', seen.maj)}
+          <MajorPick system={d.system} value={d.majorComponent} onChange={(v) => setD({ ...d, majorComponent: v })} />
           {field('Component', 'component', seen.comp)}
           <label className="field"><span>Failure mode</span>
             <input list="us-fm" value={d.failureModes?.[0] ?? ''} onChange={(e) => setD({ ...d, failureModes: e.target.value ? [e.target.value] : [] })} maxLength={200} />

@@ -1,6 +1,7 @@
 // Flag sheet: flag down in 3 taps, move the stage in 2, release through the
 // checklist (plan 10.4). Every button calls a core command; the rules decide.
 
+import { MajorPick } from './MajorPick';
 import {
   LOCATION_LABELS,
   STAGE_LABELS,
@@ -348,7 +349,7 @@ function FlagDownForm({ asset, onDone }: { asset: Asset; onDone: () => void }) {
         ) : (
           <div className="field">
             <span>Known so far (optional; can be filled in later on the unit screen)</span>
-            <label className="field"><span>Major component</span><input value={det.majorComponent ?? ''} onChange={(e) => setDet({ ...det, majorComponent: e.target.value })} maxLength={200} /></label>
+            <MajorPick system={reason} value={det.majorComponent} onChange={(v) => setDet({ ...det, majorComponent: v })} />
             <label className="field"><span>Component</span>
               <input list="fd-comp" value={det.component ?? ''} onChange={(e) => setDet({ ...det, component: e.target.value })} maxLength={200} />
               <datalist id="fd-comp">{(def?.components ?? []).map((c) => <option key={c} value={c} />)}</datalist>
@@ -775,17 +776,16 @@ function ReleaseFields({ asset, flag, d, setD }: { asset: Asset; flag: DownFlag;
           <label className="field"><span>Findings (optional)</span><input value={d.findings ?? ''} onChange={(e) => setD({ ...d, findings: e.target.value || undefined })} /></label>
           {!plant && <CodeSuggestions flag={flag} d={d} setD={setD} />}
           <label className="field"><span>System</span>
-            <select value={d.system ?? ''} onChange={(e) => setD({ ...d, system: e.target.value, component: undefined, failureModes: [] })}>
+            <select value={d.system ?? ''} onChange={(e) => setD({ ...d, system: e.target.value, majorComponent: undefined, component: undefined, failureModes: [] })}>
               <option value="">Choose…</option>{Object.keys(codes).map((s) => <option key={s}>{s}</option>)}
             </select>
           </label>
           {def && (
             <>
-              <label className="field"><span>Major component (optional)</span><input value={d.majorComponent ?? ''} onChange={(e) => setD({ ...d, majorComponent: e.target.value || undefined })} maxLength={200} /></label>
-              <label className="field"><span>Component</span>
-                <select value={d.component ?? ''} onChange={(e) => setD({ ...d, component: e.target.value })}>
-                  <option value="">Choose…</option>{d.component && !def.components.includes(d.component) && <option>{d.component}</option>}{def.components.map((c) => <option key={c}>{c}</option>)}
-                </select>
+              <MajorPick system={d.system} value={d.majorComponent} label="Major component (optional)" onChange={(v) => setD({ ...d, majorComponent: v })} />
+              <label className="field"><span>Component (type it, or pick a usual one)</span>
+                <input list="fd-comp2" value={d.component ?? ''} onChange={(e) => setD({ ...d, component: e.target.value })} maxLength={200} />
+                <datalist id="fd-comp2">{def.components.map((c) => <option key={c} value={c} />)}</datalist>
               </label>
               <div className="field"><span>Failure mode (one or more)</span>
                 <div className="chips">

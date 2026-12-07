@@ -37,6 +37,7 @@ import {
   type Role,
   type SiteUser,
   type TargetKpi,
+  addMajor, renameMajor, retireMajor, SYSTEMS, type MajorComponent,
 } from '@mr/core';
 import { useState, type ReactNode } from 'react';
 import { siteTime } from '../format';
@@ -48,8 +49,8 @@ import { AuditLogPage } from './AuditLog';
 import { WorkSettingsPage } from './WorkSettings';
 import { AccessPage } from './AccessSettings';
 
-type Tab = 'users' | 'access' | 'targets' | 'approvals' | 'work' | 'alerts' | 'codes' | 'audit';
-const TABS: Array<[Tab, string]> = [['users', 'Users'], ['access', 'Access'], ['targets', 'Targets'], ['approvals', 'Approvals'], ['work', 'Work settings'], ['alerts', 'Alert rules'], ['codes', 'Flags and codes'], ['audit', 'Audit log']];
+type Tab = 'users' | 'access' | 'targets' | 'approvals' | 'work' | 'alerts' | 'codes' | 'structure' | 'audit';
+const TABS: Array<[Tab, string]> = [['users', 'Users'], ['access', 'Access'], ['targets', 'Targets'], ['approvals', 'Approvals'], ['work', 'Work settings'], ['alerts', 'Alert rules'], ['codes', 'Flags and codes'], ['structure', 'Component structure'], ['audit', 'Audit log']];
 
 export function Console({ tab }: { tab: string }) {
   const t: Tab = TABS.some(([k]) => k === tab) ? (tab as Tab) : 'users';
@@ -68,6 +69,7 @@ export function Console({ tab }: { tab: string }) {
       {t === 'approvals' && <ApprovalsPage />}
       {t === 'work' && <WorkSettingsPage />}
       {t === 'alerts' && <AlertRulesPage />}
+      {t === 'structure' && <ComponentStructure />}
       {t === 'codes' && <Codes />}
       {t === 'audit' && <AuditLogPage />}
     </div>
@@ -390,6 +392,78 @@ function Targets() {
           </table></div>
         )}
       </section>
+    </>
+  );
+}
+
+// ---------- component structure ----------
+
+/** The Admin builds level 2 of the failure hierarchy (system > major component > component) here (docs/component-structure.md). */
+function ComponentStructure() {
+  const app = useApp();
+  const allowed = can(app.actor, 'edit_codes');
+  const [err, setErr] = useState<string[] | null>(null);
+  const [warn, setWarn] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [newSystem, setNewSystem] = useState('');
+  const used = new Map<string, number>();
+  for (const f of app.flags) { const k = `${f.release?.system ?? f.system ?? ''}|${f.release?.majorComponent ?? ''}`; used.set(k, (used.get(k) ?? 0) + 1); }
+  const systems = [...new Set([...Object.keys(SYSTEMS), ...app.ds.majorComponents.map((m) => m.system), ...app.flags.map((f) => f.release?.system ?? f.system ?? '').filter(Boolean)])].sort();
+  const done = (r: { ok: boolean; errors?: string[]; warnings?: string[] }) => { if (r.ok) { setErr(null); setWarn(r.warnings ?? []); } else setErr(r.errors ?? []); return r.ok; };
+  const add = (system: string) => {
+    const name = drafts[system] ?? '';
+    if (done(app.runMajors((x, l) => addMajor(x, l, app.ds.site.id, system, name)))) setDrafts({ ...drafts, [system]: '' });
+  };
+  const rename = (m: MajorComponent) => {
+    const name = window.prompt(`New name for ${m.name}`, m.name); if (!name) return;
+    const why = window.prompt('Reason for the change') ?? ''; if (!why.trim()) return;
+    done(app.runMajors((x, l) => renameMajor(x, l, m.id, name, why)));
+  };
+  const retire = (m: MajorComponent) => {
+    const why = window.prompt(`Reason for retiring ${m.name}`) ?? ''; if (!why.trim()) return;
+    done(app.runMajors((x, l) => retireMajor(x, l, m.id, why)));
+  };
+  return (
+    <>
+      <section className="card stack">
+        <h3 style={{ margin: 0 }}>Component structure</h3>
+        <p className="small muted">Level 1 is the system, level 2 the major component (the Admin builds it here; people pick it from a list when they record a failure), level 3 the component (typed in).
+          {' '}Major components are retired, never deleted, so old failures keep the name they were recorded with.{allowed ? '' : ' Only the Admin changes this.'}</p>
+        <Errors list={err} />
+        {warn.length > 0 && <ul className="small warnbox">{warn.map((w) => <li key={w}>{w}</li>)}</ul>}
+        {allowed && (
+          <div className="row" style={{ gap: 8 }}>
+            <input aria-label="New system" placeholder="Add a system" value={newSystem} onChange={(e) => setNewSystem(e.target.value)} />
+            <button className="btn" disabled={!newSystem.trim()} onClick={() => { const s = newSystem.trim(); setDrafts({ ...drafts, [s]: drafts[s] ?? '' }); setNewSystem(''); }}>Add system</button>
+          </div>
+        )}
+      </section>
+      {[...new Set([...systems, ...Object.keys(drafts)])].sort().map((system) => {
+        const list = app.ds.majorComponents.filter((m) => m.system === system && !m.retiredAt).sort((a, b) => a.order - b.order);
+        const gone = app.ds.majorComponents.filter((m) => m.system === system && m.retiredAt);
+        return (
+          <section className="card stack" key={system}>
+            <h3 style={{ margin: 0 }}>{system}</h3>
+            {list.length === 0 && <p className="small muted">No major components yet, so people type this level in by hand.</p>}
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+              {list.map((m) => (
+                <li key={m.id} className="row" style={{ justifyContent: 'space-between' }}>
+                  <span>{m.name} <span className="small muted">{used.get(`${system}|${m.name}`) ?? 0} failures</span></span>
+                  {allowed && <span className="row" style={{ gap: 6 }}><button className="btn" onClick={() => rename(m)}>Rename</button><button className="btn danger" onClick={() => retire(m)}>Retire</button></span>}
+                </li>
+              ))}
+            </ul>
+            {allowed && (
+              <div className="row" style={{ gap: 8 }}>
+                <input aria-label={`New major component under ${system}`} placeholder="New major component" value={drafts[system] ?? ''} onChange={(e) => setDrafts({ ...drafts, [system]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') add(system); }} />
+                <button className="btn" disabled={!(drafts[system] ?? '').trim()} onClick={() => add(system)}>Add</button>
+              </div>
+            )}
+            {gone.length > 0 && <details><summary className="small">Retired ({gone.length})</summary><ul className="small">{gone.map((m) => <li key={m.id}>{m.name}: {m.retiredReason}</li>)}</ul></details>}
+          </section>
+        );
+      })}
+      <p className="small muted">Failures with no major component show as "Not recorded" in the Reliability charts. Coding quality shows how many.</p>
     </>
   );
 }

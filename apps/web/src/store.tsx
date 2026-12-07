@@ -72,12 +72,12 @@ import {
   DEFAULT_IMPORT_SOURCE, mappingFor, setImportSource, type ImportMapping, type ImportSource,
   addSite, retireSite, createApiKey, revokeApiKey, apiKeyFromHex, type ApiKeyInput, type ApiKeyRecord, DEFAULT_ACCESS, type AccessSettings, type AccessRequest, decideAccessRequest, type Role as AccessRole, twelveHourCalendar as _cal, type SiteInput, type SiteRecord, type SiteSnapshot,
   DEFAULT_PLANT_SETTINGS, generatePlant, type ClassifyResult, type DelayContext, type PlantSettings, type ProcessDelay, type RunSignal,
-  activeLines, activePlaces, type Place, type ShopLine, type ShopLineClosure,
+  activeLines, activePlaces, type Place, type MajorComponent, type ShopLine, type ShopLineClosure,
 } from '@mr/core';
 import { demoImprovements } from './data/demo-improve';
 import { demoStandby } from './data/demo-standby';
 import { demoWaits } from './data/demo-waits';
-import { saveLines, savePlaces, saveClosures, addSiteRemote, loadAccessRequests, decideAccessRemote, setTestRoleRemote, loadApiKeys, createApiKeyRemote, revokeApiKeyRemote, loadSnapshot, retireSiteRemote, savePlantNodes, saveShutdown, sendRound, saveProcessDelays, saveRunSignals, type PlantData, saveRcmModes, saveJobPlanVersion, saveCmResponse, saveOilSamples, saveComponentRecord, saveViewRecord, saveAnalysisRecord, loadPhoto, saveForms, sendInspection, sendPhoto, SendError, saveAlertAnswer, saveDecision, saveRequests, saveFlags, saveLifecycle, saveStandby, saveWaits, saveNotes, saveAssignments, saveRecords, saveSetting, saveTarget, saveTaskStatus, type Loaded } from './data/remote';
+import { saveLines, savePlaces, saveMajorComponents, saveClosures, addSiteRemote, loadAccessRequests, decideAccessRemote, setTestRoleRemote, loadApiKeys, createApiKeyRemote, revokeApiKeyRemote, loadSnapshot, retireSiteRemote, savePlantNodes, saveShutdown, sendRound, saveProcessDelays, saveRunSignals, type PlantData, saveRcmModes, saveJobPlanVersion, saveCmResponse, saveOilSamples, saveComponentRecord, saveViewRecord, saveAnalysisRecord, loadPhoto, saveForms, sendInspection, sendPhoto, SendError, saveAlertAnswer, saveDecision, saveRequests, saveFlags, saveLifecycle, saveStandby, saveWaits, saveNotes, saveAssignments, saveRecords, saveSetting, saveTarget, saveTaskStatus, type Loaded } from './data/remote';
 import { demoProjects } from './data/demo-projects';
 import { demoForms, demoInspections } from './data/demo-inspections';
 import { DEMO_SITES, demoFleet, type SiteChoice } from './data/sites';
@@ -265,6 +265,8 @@ export interface AppState {
   runLines: (cmd: (ctx: ConsoleContext) => ConsoleResult<ShopLine>) => ConsoleResult<ShopLine>;
   runClosures: (cmd: (ctx: ConsoleContext) => ConsoleResult<ShopLineClosure>) => ConsoleResult<ShopLineClosure>;
   /** Add, change or retire a place (docs/places.md). */
+  /** Add, rename or retire a major component (docs/component-structure.md). */
+  runMajors: (cmd: (ctx: ConsoleContext, list: MajorComponent[]) => ConsoleResult<MajorComponent>) => ConsoleResult<MajorComponent>;
   runPlaces: (cmd: (ctx: ConsoleContext, places: Place[]) => ConsoleResult<Place>) => ConsoleResult<Place>;
   /** The person's own role before an Admin test pick; the actor's role is the one in use. */
   ownRole: Role;
@@ -1372,6 +1374,19 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
     }
     return r;
   }, [actor, ds, live, siteId, failed]);
+  const runMajors = useCallback((cmd: (ctx: ConsoleContext, list: MajorComponent[]) => ConsoleResult<MajorComponent>): ConsoleResult<MajorComponent> => {
+    const nowIso = new Date().toISOString();
+    const r = cmd({ actor, now: nowIso, newId, timeZone: ds.site.timeZone, calendar: ds.calendar }, ds.majorComponents);
+    if (r.ok) {
+      setDs((prev) => ({ ...prev, majorComponents: r.records }));
+      setAudit((prev) => [...r.audit, ...prev]);
+      if (live) {
+        const ids = new Set(r.audit.map((a) => a.entityId));
+        saveMajorComponents(siteId, r.records.filter((x) => ids.has(x.id)), r.audit).catch(failed);
+      }
+    }
+    return r;
+  }, [actor, ds, live, siteId, failed]);
   const runClosures = useCallback((cmd: (ctx: ConsoleContext) => ConsoleResult<ShopLineClosure>): ConsoleResult<ShopLineClosure> => {
     const nowIso = new Date().toISOString();
     const r = cmd({ actor, now: nowIso, newId, timeZone: ds.site.timeZone, calendar: ds.calendar });
@@ -1391,7 +1406,7 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
     if (!live) { setRole(r); return null; }
     try { await setTestRoleRemote(siteId, r); onReload?.(); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
   }, [live, siteId, onReload]);
-  const value: AppState = { runLines, runPlaces, runClosures, ownRole, setTestRole: setTestRoleCmd, accessSettings, runAccessSettings, accessRequests, loadAccessRequests: loadAccessRequestsCmd, decideAccess: decideAccessCmd, apiKeys, loadApiKeys: loadApiKeysCmd, createApiKey: createApiKeyCmd, revokeApiKey: revokeApiKeyCmd, importSource, importMapping, runImportSource, sites, switchSite: (id: string) => onSwitchSite?.(id), snapshot, addSite: addSiteCmd, retireSite: retireSiteCmd, ds, forms, runForms, inspections, drafts, saveDraft, discardDraft, runInspection, outbox, sendOutbox: () => void sendOutbox(true), dropOutboxItem, photo, workSettings, runWorkSettings, alertSettings, runAlertSettings, alertAnswers, runAlertAnswer, analyses, runAnalysis, views, runView, components, componentEvents, lifeTargets, runComponents, oilSamples, cmResponses, conditionSettings, runSamples, runResponse, runConditionSettings, rcmModes, jobPlanVersions, rcmSettings, runRcm, runJobPlan, runRcmSettings, sparesSettings, runSparesSettings, assistSettings, runAssistSettings, suggester, plant, plantSettings, runPlantSettings, runDelay, runClassify, addSignals, runNode, runShutdown, runShutdownFlow, rounds, roundDrafts, beginRound, saveRoundDraft, discardRound, runRound, ruleAlerts: ruleAlertList, requests, runRequest, decide, actions: improve.actions, rcas: improve.rcas, projects: improve.projects, runImprove, people, userName, targets, targetOf, targetList, users, codes, runConsole, mode: live ? 'live' : 'demo', syncError, clearSyncError: () => setSyncError(null), signOut: onSignOut, importRuns, applyImport, newId, flags, standby, standbyReasons: DEFAULT_STANDBY_REASONS, runStandby, runLifecycle, waits, waitKinds: DEFAULT_WAIT_KINDS, runWaits, notes, assignments, runNotes, runAssignments, audit, rules, now, actor, setRole, run, lastSync: syncedAt && Date.parse(syncedAt) > Date.parse(ds.generatedAt) ? syncedAt : ds.generatedAt, refresh, theme, setTheme };
+  const value: AppState = { runLines, runPlaces, runMajors, runClosures, ownRole, setTestRole: setTestRoleCmd, accessSettings, runAccessSettings, accessRequests, loadAccessRequests: loadAccessRequestsCmd, decideAccess: decideAccessCmd, apiKeys, loadApiKeys: loadApiKeysCmd, createApiKey: createApiKeyCmd, revokeApiKey: revokeApiKeyCmd, importSource, importMapping, runImportSource, sites, switchSite: (id: string) => onSwitchSite?.(id), snapshot, addSite: addSiteCmd, retireSite: retireSiteCmd, ds, forms, runForms, inspections, drafts, saveDraft, discardDraft, runInspection, outbox, sendOutbox: () => void sendOutbox(true), dropOutboxItem, photo, workSettings, runWorkSettings, alertSettings, runAlertSettings, alertAnswers, runAlertAnswer, analyses, runAnalysis, views, runView, components, componentEvents, lifeTargets, runComponents, oilSamples, cmResponses, conditionSettings, runSamples, runResponse, runConditionSettings, rcmModes, jobPlanVersions, rcmSettings, runRcm, runJobPlan, runRcmSettings, sparesSettings, runSparesSettings, assistSettings, runAssistSettings, suggester, plant, plantSettings, runPlantSettings, runDelay, runClassify, addSignals, runNode, runShutdown, runShutdownFlow, rounds, roundDrafts, beginRound, saveRoundDraft, discardRound, runRound, ruleAlerts: ruleAlertList, requests, runRequest, decide, actions: improve.actions, rcas: improve.rcas, projects: improve.projects, runImprove, people, userName, targets, targetOf, targetList, users, codes, runConsole, mode: live ? 'live' : 'demo', syncError, clearSyncError: () => setSyncError(null), signOut: onSignOut, importRuns, applyImport, newId, flags, standby, standbyReasons: DEFAULT_STANDBY_REASONS, runStandby, runLifecycle, waits, waitKinds: DEFAULT_WAIT_KINDS, runWaits, notes, assignments, runNotes, runAssignments, audit, rules, now, actor, setRole, run, lastSync: syncedAt && Date.parse(syncedAt) > Date.parse(ds.generatedAt) ? syncedAt : ds.generatedAt, refresh, theme, setTheme };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
