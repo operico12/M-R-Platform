@@ -966,9 +966,12 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
     [actor, ds, plantSettings, live, failed],
   );
   const suggester = useMemo(() => buildSuggester(flags, ds.workOrders, STARTER_CODES, assistSettings), [flags, ds.workOrders, assistSettings]);
+  // The alert rules run over every unit; the first page is drawn first and they follow a moment later.
+  const [alertsOn, setAlertsOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setAlertsOn(true), 400); return () => clearTimeout(t); }, []);
   const ruleAlertList = useMemo(
-    () => ruleAlerts({ assets: ds.assets, flags, smu: ds.smu, lifecycle: ds.lifecycle, rules, now, timeZone: ds.site.timeZone, workOrders: ds.workOrders, targets: targetList, workSettings }, alertSettings),
-    [ds, flags, rules, now, targetList, workSettings, alertSettings],
+    () => !alertsOn ? [] : ruleAlerts({ assets: ds.assets, flags, smu: ds.smu, lifecycle: ds.lifecycle, rules, now, timeZone: ds.site.timeZone, workOrders: ds.workOrders, targets: targetList, workSettings }, alertSettings),
+    [alertsOn, ds, flags, rules, now, targetList, workSettings, alertSettings],
   );
   const [requests, setRequests] = useState<ApprovalRequest[]>(() => live?.requests ?? []);
   const runRequest = useCallback(

@@ -1,35 +1,7 @@
 import { mayTestAs, openAlerts, type Role, type SessionCheck } from '@mr/core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadSite, mySites, remote, type Loaded, type RemoteSite } from './data/remote';
 import { Board } from './screens/Board';
-import { Explorer } from './screens/Explorer';
-import { Components } from './screens/Components';
-import { CalcPalette, Calculators } from './screens/Calculators';
-import { Condition } from './screens/Condition';
-import { Rcm } from './screens/Rcm';
-import { Spares } from './screens/Spares';
-import { Actions } from './screens/Actions';
-import { Alerts } from './screens/Alerts';
-import { Analysis } from './screens/Analysis';
-import { Console } from './screens/Console';
-import { DataQuality } from './screens/DataQuality';
-import { Imports } from './screens/Imports';
-import { Inspections } from './screens/Inspections';
-import { Pack } from './screens/Pack';
-import { Projects } from './screens/Projects';
-import { RcaScreen } from './screens/Rca';
-import { Performance } from './screens/Performance';
-import { PerformanceHub } from './screens/PerformanceHub';
-import { ShopLines } from './screens/ShopLines';
-import { Places } from './screens/Places';
-import { EventPage } from './screens/Event';
-import { History } from './screens/History';
-import { UnitList, UnitPage } from './screens/Units';
-import { Work } from './screens/Work';
-import { Assist } from './screens/Assist';
-import { Plant } from './screens/Plant';
-import { Sites } from './screens/Sites';
-import { ApiAccess } from './screens/ApiAccess';
 import { Account, CodeCheck, MfaSetup, RequestAccess, mfaState, signedInAt, useSessionLimit } from './screens/Account';
 import { DEMO_SITES, rememberSite, rememberedSite, type SiteChoice } from './data/sites';
 import { switcherOrder } from '@mr/core';
@@ -38,6 +10,38 @@ import { Menu } from './Menu';
 import { Shell2 } from './shell/Shell2';
 import { CalmBoard } from './shell/CalmBoard';
 import { demoLink, newShellOn, setShell } from './shell/motion';
+
+// Screens load when first opened, so the first page does not wait for the code of every other page.
+const Explorer = lazy(() => import('./screens/Explorer').then((m) => ({ default: m.Explorer })));
+const Components = lazy(() => import('./screens/Components').then((m) => ({ default: m.Components })));
+const CalcPalette = lazy(() => import('./screens/Calculators').then((m) => ({ default: m.CalcPalette })));
+const Calculators = lazy(() => import('./screens/Calculators').then((m) => ({ default: m.Calculators })));
+const Condition = lazy(() => import('./screens/Condition').then((m) => ({ default: m.Condition })));
+const Rcm = lazy(() => import('./screens/Rcm').then((m) => ({ default: m.Rcm })));
+const Spares = lazy(() => import('./screens/Spares').then((m) => ({ default: m.Spares })));
+const Actions = lazy(() => import('./screens/Actions').then((m) => ({ default: m.Actions })));
+const Alerts = lazy(() => import('./screens/Alerts').then((m) => ({ default: m.Alerts })));
+const Analysis = lazy(() => import('./screens/Analysis').then((m) => ({ default: m.Analysis })));
+const Console = lazy(() => import('./screens/Console').then((m) => ({ default: m.Console })));
+const DataQuality = lazy(() => import('./screens/DataQuality').then((m) => ({ default: m.DataQuality })));
+const Imports = lazy(() => import('./screens/Imports').then((m) => ({ default: m.Imports })));
+const Inspections = lazy(() => import('./screens/Inspections').then((m) => ({ default: m.Inspections })));
+const Pack = lazy(() => import('./screens/Pack').then((m) => ({ default: m.Pack })));
+const Projects = lazy(() => import('./screens/Projects').then((m) => ({ default: m.Projects })));
+const RcaScreen = lazy(() => import('./screens/Rca').then((m) => ({ default: m.RcaScreen })));
+const Performance = lazy(() => import('./screens/Performance').then((m) => ({ default: m.Performance })));
+const PerformanceHub = lazy(() => import('./screens/PerformanceHub').then((m) => ({ default: m.PerformanceHub })));
+const ShopLines = lazy(() => import('./screens/ShopLines').then((m) => ({ default: m.ShopLines })));
+const Places = lazy(() => import('./screens/Places').then((m) => ({ default: m.Places })));
+const EventPage = lazy(() => import('./screens/Event').then((m) => ({ default: m.EventPage })));
+const History = lazy(() => import('./screens/History').then((m) => ({ default: m.History })));
+const UnitList = lazy(() => import('./screens/Units').then((m) => ({ default: m.UnitList })));
+const UnitPage = lazy(() => import('./screens/Units').then((m) => ({ default: m.UnitPage })));
+const Work = lazy(() => import('./screens/Work').then((m) => ({ default: m.Work })));
+const Assist = lazy(() => import('./screens/Assist').then((m) => ({ default: m.Assist })));
+const Plant = lazy(() => import('./screens/Plant').then((m) => ({ default: m.Plant })));
+const Sites = lazy(() => import('./screens/Sites').then((m) => ({ default: m.Sites })));
+const ApiAccess = lazy(() => import('./screens/ApiAccess').then((m) => ({ default: m.ApiAccess })));
 
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/board');
@@ -109,6 +113,7 @@ function Shell() {
     case 'account': page = <Account />; break;
     default: page = <Board tv={false} />;
   }
+  page = <Suspense fallback={<p className="muted" role="status" style={{ padding: 16 }}>Loading…</p>}>{page}</Suspense>;
 
   const openCount = useMemo(
     () => openAlerts(app.ruleAlerts, app.alertAnswers, app.now, app.alertSettings.snoozeDays, app.ds.site.timeZone).open.length,
@@ -173,7 +178,7 @@ function Shell() {
         )}
         {page}
       </Shell2>
-      <CalcPalette />
+      <Suspense fallback={null}><CalcPalette /></Suspense>
     </>
     );
   }
@@ -212,7 +217,7 @@ function Shell() {
         )}
         {page}
       </main>
-      <CalcPalette />
+      <Suspense fallback={null}><CalcPalette /></Suspense>
     </div>
   );
 }
@@ -227,6 +232,10 @@ function Demo() {
   const [sites, setSites] = useState<SiteChoice[]>(DEMO_SITES);
   const [siteId, setSiteId] = useState(() => switcherOrder(DEMO_SITES, rememberedSite('demo'))[0]!.id);
   const pick = (id: string) => { rememberSite('demo', id); setSiteId(id); };
+  // Draw a loading screen first: building the demo fleet takes a moment and the page would otherwise look frozen.
+  const [go, setGo] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setGo(true), 30); return () => clearTimeout(t); }, []);
+  if (!go) return <div className="boot" role="status"><span className="boot-mark">M&amp;R</span><span className="boot-bar" /><span className="boot-text">Loading the demo…</span></div>;
   return (
     <AppProvider key={siteId} sites={sites} siteId={siteId} onSwitchSite={pick} onSitesChanged={(next, to) => { setSites(next); if (to) pick(to); }}>
       <Shell />

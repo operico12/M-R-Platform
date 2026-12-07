@@ -28,6 +28,8 @@ export interface AnalyticsFilter {
   systems: string[];
   /** True: everything except the chosen systems. */
   systemsExclude: boolean;
+  /** Level 2 of the failure hierarchy: the major component on the release (docs/component-structure.md). */
+  majors: string[];
   components: string[];
   /** First failure mode on the release. */
   modes: string[];
@@ -44,14 +46,14 @@ export interface AnalyticsFilter {
 
 export const EMPTY_FILTER: AnalyticsFilter = {
   range: { preset: '28d' },
-  fleets: [], models: [], units: [], types: [], systems: [], systemsExclude: false, components: [], modes: [],
+  fleets: [], models: [], units: [], types: [], systems: [], systemsExclude: false, majors: [], components: [], modes: [],
   where: [], lines: [], detection: [], shifts: [], crews: [], weekdays: [], failuresOnly: false,
 };
 
 // ---------- the link ----------
 
 const LIST_KEYS: Array<[keyof AnalyticsFilter, string]> = [
-  ['fleets', 'fleet'], ['models', 'model'], ['units', 'unit'], ['types', 'type'], ['systems', 'system'], ['components', 'component'], ['modes', 'mode'],
+  ['fleets', 'fleet'], ['models', 'model'], ['units', 'unit'], ['types', 'type'], ['systems', 'system'], ['majors', 'major'], ['components', 'component'], ['modes', 'mode'],
   ['where', 'where'], ['lines', 'line'], ['detection', 'detection'], ['shifts', 'shift'], ['crews', 'crew'], ['weekdays', 'weekday'],
 ];
 
@@ -117,6 +119,7 @@ export const flagWhere = (fl: DownFlag): 'field' | 'shop' =>
 export function flagMatches(fl: DownFlag, f: AnalyticsFilter, calendar: ShiftCalendar): boolean {
   if (f.types.length && !f.types.includes(fl.type)) return false;
   if (f.systems.length && f.systems.includes(flagSystem(fl)) === f.systemsExclude) return false;
+  if (f.majors.length && !f.majors.includes(fl.release?.majorComponent ?? '')) return false;
   if (f.components.length && !f.components.includes(fl.release?.component ?? '')) return false;
   if (f.modes.length && !f.modes.includes(fl.release?.failureModes?.[0] ?? '')) return false;
   if (f.where.length && !f.where.includes(flagWhere(fl))) return false;
@@ -132,7 +135,7 @@ export function flagMatches(fl: DownFlag, f: AnalyticsFilter, calendar: ShiftCal
 }
 
 export function hasDowntimeFilters(f: AnalyticsFilter): boolean {
-  return !!(f.types.length || f.systems.length || f.components.length || f.modes.length || f.weekdays.length || f.where.length || f.lines.length || f.detection.length || f.shifts.length || f.crews.length || f.failuresOnly);
+  return !!(f.types.length || f.systems.length || f.majors.length || f.components.length || f.modes.length || f.weekdays.length || f.where.length || f.lines.length || f.detection.length || f.shifts.length || f.crews.length || f.failuresOnly);
 }
 
 export interface FilteredEvent {

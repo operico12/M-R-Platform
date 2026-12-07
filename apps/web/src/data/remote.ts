@@ -211,6 +211,17 @@ export const DEMO_SINCE_DAYS = 150;
 
 export async function loadSite(siteId: string, demo = false): Promise<Loaded> {
   const since = new Date(Date.now() - 730 * 864e5).toISOString();
+  // Everything starts at once; the answers are read below in the order the code needs them (one round trip, not twelve).
+  const pplP = rpcRetry('app_load_people', { p_site: siteId });
+  const inspP = loadInspections(siteId);
+  const sbyP = rpcRetry('app_load_standby', { p_site: siteId, p_since: since });
+  const wtsP = rpcRetry('app_load_waits', { p_site: siteId, p_since: since });
+  const ntsP = rpcRetry('app_load_notes', { p_site: siteId, p_since: since });
+  const asgP = rpcRetry('app_load_assignments', { p_site: siteId, p_since: since });
+  const clsP = rpcRetry('app_load_closures', { p_site: siteId });
+  const plcP = rpcRetry('app_load_places', { p_site: siteId });
+  const mjrP = rpcRetry('app_load_major_components', { p_site: siteId });
+  const tstP = rpcRetry('app_my_test_role', { p_site: siteId });
   const [main, imp, proj, wk, ans, appr, anl, vw, cmp, cond, rcmr, plnt, sds] = await Promise.all([
     rpcRetry('app_load', demo ? { p_site: siteId, p_since: new Date(Date.now() - DEMO_SINCE_DAYS * 864e5).toISOString() } : { p_site: siteId }), rpcRetry('app_load_improve', { p_site: siteId }), rpcRetry('app_load_projects', { p_site: siteId }),
     rpcRetry('app_load_work', { p_site: siteId }),
@@ -225,21 +236,21 @@ export async function loadSite(siteId: string, demo = false): Promise<Loaded> {
     rpcRetry('app_load_shutdowns', { p_site: siteId }),
   ]);
   // Title, crew and end date (SQL 23). Before that file is run the function is missing; load without them.
-  const ppl = await rpcRetry('app_load_people', { p_site: siteId });
+  const ppl = await pplP;
   const people = new Map(((ppl.error ? [] : iso(ppl.data)) as Array<Pick<SiteUser, 'id' | 'jobTitle' | 'jobTitleOther' | 'crew' | 'accessUntil'>>).map((x) => [x.id, x]));
-  const insp = await loadInspections(siteId);
-  const sby = await rpcRetry('app_load_standby', { p_site: siteId, p_since: since });
-  const wts = await rpcRetry('app_load_waits', { p_site: siteId, p_since: since });
-  const nts = await rpcRetry('app_load_notes', { p_site: siteId, p_since: since });
-  const asg = await rpcRetry('app_load_assignments', { p_site: siteId, p_since: since });
+  const insp = await inspP;
+  const sby = await sbyP;
+  const wts = await wtsP;
+  const nts = await ntsP;
+  const asg = await asgP;
   // Closures with their ids (SQL 27), so a closure can be ended in the app.
-  const cls = await rpcRetry('app_load_closures', { p_site: siteId });
+  const cls = await clsP;
   // Places with kind and area (SQL 37). Before that file is run the call is missing; the names alone still work.
-  const plc = await rpcRetry('app_load_places', { p_site: siteId });
+  const plc = await plcP;
   // The Admin's major components (SQL 44). Before that file is run the call is missing; the field stays free text.
-  const mjr = await rpcRetry('app_load_major_components', { p_site: siteId });
+  const mjr = await mjrP;
   // Admin test mode (SQL 26). Before that file is run the function is missing; the own role is the role.
-  const tst = await rpcRetry('app_my_test_role', { p_site: siteId });
+  const tst = await tstP;
   const work = iso(must(wk)) as { plans: Array<Partial<WorkOrder> & { id: string }>; settings: { work?: Partial<WorkSettings>; alerts?: Partial<AlertSettings>; condition?: Partial<ConditionSettings>; rcm?: Partial<RcmSettings>; spares?: Partial<SparesSettings>; assist?: Partial<AssistSettings>; plant?: Partial<PlantSettings>; imports?: Partial<ImportSource>; access?: Partial<AccessSettings> } };
   const plans = new Map(work.plans.map((x) => [x.id, x]));
   const num = (v: unknown) => (v === undefined || v === null ? undefined : Number(v));
