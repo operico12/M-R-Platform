@@ -24,6 +24,8 @@ export interface RemoteSite {
 
 export interface Loaded {
   ds: Dataset;
+  /** The parts history, oil analysis and RCM, which arrive after the first screen. Merge into ds when it resolves. */
+  later: Promise<Partial<Dataset>>;
   role: Role;
   /** The person's own role before an Admin test pick (docs/access.md section 4). */
   ownRole: Role;
@@ -222,16 +224,17 @@ export async function loadSite(siteId: string, demo = false): Promise<Loaded> {
   const plcP = rpcRetry('app_load_places', { p_site: siteId });
   const mjrP = rpcRetry('app_load_major_components', { p_site: siteId });
   const tstP = rpcRetry('app_my_test_role', { p_site: siteId });
-  const [main, imp, proj, wk, ans, appr, anl, vw, cmp, cond, rcmr, plnt, sds] = await Promise.all([
+  // The big, rarely needed parts (parts history, oil analysis, RCM) start now but are not waited for: the first screen does not need them.
+  const cmpP = rpcRetry('app_load_components', { p_site: siteId });
+  const condP = rpcRetry('app_load_condition', { p_site: siteId, p_since: since });
+  const rcmP = rpcRetry('app_load_rcm', { p_site: siteId });
+  const [main, imp, proj, wk, ans, appr, anl, vw, plnt, sds] = await Promise.all([
     rpcRetry('app_load', demo ? { p_site: siteId, p_since: new Date(Date.now() - DEMO_SINCE_DAYS * 864e5).toISOString() } : { p_site: siteId }), rpcRetry('app_load_improve', { p_site: siteId }), rpcRetry('app_load_projects', { p_site: siteId }),
     rpcRetry('app_load_work', { p_site: siteId }),
     rpcRetry('app_load_alert_answers', { p_site: siteId }),
     rpcRetry('app_load_approvals', { p_site: siteId }),
     rpcRetry('app_load_analyses', { p_site: siteId }),
     rpcRetry('app_load_views', { p_site: siteId }),
-    rpcRetry('app_load_components', { p_site: siteId }),
-    rpcRetry('app_load_condition', { p_site: siteId, p_since: since }),
-    rpcRetry('app_load_rcm', { p_site: siteId }),
     rpcRetry('app_load_plant', { p_site: siteId, p_since: new Date(Date.now() - 400 * 864e5).toISOString() }),
     rpcRetry('app_load_shutdowns', { p_site: siteId }),
   ]);
@@ -273,16 +276,28 @@ export async function loadSite(siteId: string, demo = false): Promise<Loaded> {
   const approvals = iso(must(appr)) as { requests: ApprovalRequest[]; acting: Array<{ userId: string; role: Role; until: string }>; targets: Array<{ id: string; requestId: string; approvedBy?: string }> };
   const acting = new Map(approvals.acting.map((x) => [x.userId, x]));
   const approvedTargets = new Map(approvals.targets.map((x) => [x.id, { requestId: x.requestId, approvedBy: x.approvedBy }]));
-  const parts = iso(optional(cmp, { components: [], events: [], targets: [] }, 'Components')) as { components: Component[]; events: ComponentEvent[]; targets: LifeTarget[] };
-  const oil = iso(optional(cond, { samples: [], responses: [] }, 'Condition monitoring')) as { samples: OilSample[]; responses: CmResponse[] };
-  const rcm = iso(optional(rcmr, { modes: [], versions: [] }, 'RCM')) as { modes: RcmMode[]; versions: JobPlanVersion[] };
   const pl = iso(optional(plnt, { nodes: [], delays: [], signals: [] }, 'Fixed plant')) as Omit<PlantData, 'equipment' | 'flags'>;
   const calendar: ShiftCalendar = { timeZone: d.site.timeZone, shifts: d.calendar?.shifts ?? [{ name: 'day', startLocal: '06:00' }, { name: 'night', startLocal: '18:00' }], rotation: d.calendar?.rotation ?? undefined };
   const allFlags = d.flags.map((f) => ({ ...f, stages: (f.stages ?? []).map((x) => ({ ...x, end: x.end ?? null })), locations: (f.locations ?? []).map((x) => ({ ...x, end: x.end ?? null })), etas: f.etas ?? [], workOrders: f.workOrders ?? [], source: f.source ?? 'app', setBy: f.setBy ?? '', enteredAt: f.enteredAt ?? f.start }));
   // Plant equipment and its flags live apart from the mobile fleet, so mobile screens never see them.
   const plantIds = new Set(d.assets.filter((a) => a.assetClass === 'fixed_plant').map((a) => a.id));
   const flags = allFlags.filter((f) => !plantIds.has(f.unitId));
+  const later: Promise<Partial<Dataset>> = Promise.all([cmpP, condP, rcmP]).then(([cmp, cond, rcmr]) => {
+    const parts = iso(optional(cmp, { components: [], events: [], targets: [] }, 'Components')) as { components: Component[]; events: ComponentEvent[]; targets: LifeTarget[] };
+    const oil = iso(optional(cond, { samples: [], responses: [] }, 'Condition monitoring')) as { samples: OilSample[]; responses: CmResponse[] };
+    const rcm = iso(optional(rcmr, { modes: [], versions: [] }, 'RCM')) as { modes: RcmMode[]; versions: JobPlanVersion[] };
+    return {
+      components: parts.components.map((c) => ({ ...c, models: c.models ?? [], hoursAtEntry: Number(c.hoursAtEntry), rebuildsAtEntry: Number(c.rebuildsAtEntry) })),
+      componentEvents: parts.events.map((e) => ({ ...e, smu: num(e.smu), cost: num(e.cost), warrantyHours: num(e.warrantyHours), warrantyMonths: num(e.warrantyMonths) })),
+      lifeTargets: parts.targets.map((t) => ({ ...t, hours: Number(t.hours) })),
+      oilSamples: oil.samples.map((x) => ({ ...x, smu: num(x.smu), oilHours: num(x.oilHours), readings: x.readings ?? {}, reasons: x.reasons ?? [] })),
+      cmResponses: oil.responses,
+      rcmModes: rcm.modes.map((m) => ({ ...m, answers: m.answers ?? {}, parts: (m.parts ?? []).map((p) => ({ ...p, qty: Number(p.qty) })), intervalHours: num(m.intervalHours), taskHours: num(m.taskHours), people: num(m.people) })),
+      jobPlanVersions: rcm.versions.map((v) => ({ ...v, hours: Number(v.hours) })),
+    };
+  }).catch((e) => { console.warn('The parts, oil and RCM history did not load:', e); return {}; });
   return {
+    later,
     ds: {
       tenantId: d.site.tenantId,
       site: { id: d.site.id, name: d.site.name, timeZone: d.site.timeZone },
@@ -295,15 +310,7 @@ export async function loadSite(siteId: string, demo = false): Promise<Loaded> {
         const p = plans.get(w.id);
         return p ? { ...w, ...p, estimatedHours: num(p.estimatedHours), actualLabourHours: num(p.actualLabourHours) } : w;
       }),
-      components: parts.components.map((c) => ({ ...c, models: c.models ?? [], hoursAtEntry: Number(c.hoursAtEntry), rebuildsAtEntry: Number(c.rebuildsAtEntry) })),
-      componentEvents: parts.events.map((e) => ({
-        ...e, smu: num(e.smu), cost: num(e.cost), warrantyHours: num(e.warrantyHours), warrantyMonths: num(e.warrantyMonths),
-      })),
-      lifeTargets: parts.targets.map((t) => ({ ...t, hours: Number(t.hours) })),
-      oilSamples: oil.samples.map((x) => ({ ...x, smu: num(x.smu), oilHours: num(x.oilHours), readings: x.readings ?? {}, reasons: x.reasons ?? [] })),
-      cmResponses: oil.responses,
-      rcmModes: rcm.modes.map((m) => ({ ...m, answers: m.answers ?? {}, parts: (m.parts ?? []).map((p) => ({ ...p, qty: Number(p.qty) })), intervalHours: num(m.intervalHours), taskHours: num(m.taskHours), people: num(m.people) })),
-      jobPlanVersions: rcm.versions.map((v) => ({ ...v, hours: Number(v.hours) })),
+      components: [], componentEvents: [], lifeTargets: [], oilSamples: [], cmResponses: [], rcmModes: [], jobPlanVersions: [],
       generatedAt: new Date().toISOString(),
     },
     role: d.role,
