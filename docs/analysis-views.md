@@ -40,7 +40,11 @@ Also: lowest MTBF per unit (operating h of that unit in the period ÷ its failur
 
 ## Components by repeat failure (KPI-056)
 
-Failure events per component (`release.component`, "Not recorded" when none) with their down hours, most failures first. Severity: High = 3 or more failures, Med = 2, Low = 1.
+Failure events per major component under its system (`release.majorComponent`, level 2 of the failure hierarchy; "Not recorded" when none) with their down hours, most failures first. The table shows System and Major component, because two systems can share a major component name. Severity: High = 3 or more failures, Med = 2, Low = 1. (Ope, 8 Dec 2026: this was by component; it is by major component now.)
+
+## Repeat failures (KPI-025)
+
+A repeat is a failure on the same unit and the same major component within the window after its last release (default); "System" is the secondary match, for failures that have no major component recorded. Columns: Unit, System, Major component, Failed, Previous release, Days between, Repeats in period (how many repeats that unit had on that match in the period), Previous component · mode, Recent component · mode. Sorted by repeats in the period, most first, then fewest days between. The at-a-glance card shows the first 50; Open shows the full list, 50 at a time.
 
 ## Page layout (Ope, 3 Dec 2026)
 

@@ -96,9 +96,9 @@ describe('KPI-056 top 10 and component repeats', () => {
     expect(l.availabilityLoss[0]!.value).toBeCloseTo(22 / 456, 4);
     expect(l.lowestMtbf.every((x) => x.value > 0)).toBe(true);
   });
-  it('rates components by failure count', () => {
+  it('rates major components by failure count, under their system', () => {
     const r = componentRepeats(an);
-    expect(r[0]).toMatchObject({ component: 'Seal', events: 2, severity: 'med' });
-    expect(r.find((x) => x.component === 'Pad')).toMatchObject({ events: 1, severity: 'low' });
+    expect(r[0]).toMatchObject({ system: 'Brakes', major: 'Caliper', events: 2, severity: 'med' });
+    expect(r.find((x) => x.major === 'Not recorded')).toMatchObject({ system: 'Brakes', events: 1, severity: 'low' });
   });
 });

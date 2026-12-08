@@ -249,20 +249,22 @@ export function unitLeaders(input: KpiInput, a: FilteredAnalysis, unitName: (id:
 
 export type RepeatSeverity = 'high' | 'med' | 'low';
 
-/** Failure events per component with down hours; High 3 or more, Med 2, Low 1. */
-export function componentRepeats(a: FilteredAnalysis): Array<{ component: string; events: number; hours: number; severity: RepeatSeverity }> {
-  const m = new Map<string, { hours: number; ev: Set<string> }>();
+/** Failure events per major component (under its system) with down hours; High 3 or more, Med 2, Low 1. KPI-056. */
+export function componentRepeats(a: FilteredAnalysis): Array<{ system: string; major: string; events: number; hours: number; severity: RepeatSeverity }> {
+  const m = new Map<string, { system: string; major: string; hours: number; ev: Set<string> }>();
   for (const e of a.events) {
     if (!e.event.isFailure) continue;
     for (const fl of e.flags) {
-      const k = fl.release?.component?.trim() || NOT_RECORDED;
-      const r = m.get(k) ?? { hours: 0, ev: new Set() };
+      const system = flagSystem(fl);
+      const major = fl.release?.majorComponent?.trim() || NOT_RECORDED;
+      const k = `${system}|${major}`;
+      const r = m.get(k) ?? { system, major, hours: 0, ev: new Set() };
       r.hours += flagDownHours(fl, a.period, a.now);
       r.ev.add(e.event.id);
       m.set(k, r);
     }
   }
-  return [...m.entries()]
-    .map(([component, r]) => ({ component, events: r.ev.size, hours: r.hours, severity: (r.ev.size >= 3 ? 'high' : r.ev.size === 2 ? 'med' : 'low') as RepeatSeverity }))
-    .sort((x, y) => y.events - x.events || y.hours - x.hours || x.component.localeCompare(y.component));
+  return [...m.values()]
+    .map((r) => ({ system: r.system, major: r.major, events: r.ev.size, hours: r.hours, severity: (r.ev.size >= 3 ? 'high' : r.ev.size === 2 ? 'med' : 'low') as RepeatSeverity }))
+    .sort((x, y) => y.events - x.events || y.hours - x.hours || x.system.localeCompare(y.system) || x.major.localeCompare(y.major));
 }
