@@ -164,24 +164,59 @@ export function calendarHours(unitId: string, p: Period, lifecycle: AssetLifecyc
   return Math.max(0, total - inactive);
 }
 
+/** One unit's readings sorted by time, with each time parsed once. */
+interface UnitReadings { rs: SmuReading[]; t: number[] }
+
+/** The same sum over one unit's readings, already sorted by time: only the pairs that overlap the period are visited. */
+function operatingHoursOf(u: UnitReadings, p: Period): number {
+  const { rs, t } = u;
+  const from = ms(p.from);
+  const to = ms(p.to);
+  // First reading after the period start (binary search); the pair ending there is the first that can overlap.
+  let lo = 0;
+  let hi = t.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (t[mid]! <= from) lo = mid + 1; else hi = mid; }
+  let h = 0;
+  for (let i = Math.max(1, lo); i < rs.length && t[i - 1]! < to; i++) {
+    const delta = rs[i]!.hours - rs[i - 1]!.hours;
+    if (delta <= 0) continue;
+    const span = t[i]! - t[i - 1]!;
+    if (span <= 0) continue;
+    const s0 = Math.max(t[i - 1]!, from);
+    const e0 = Math.min(t[i]!, to);
+    const ov = (e0 > s0 ? (e0 - s0) / HOUR_MS : 0) * HOUR_MS;
+    h += delta * (ov / span);
+  }
+  return h;
+}
+
 /**
  * Operating hours from SMU (plan 3.2). Each pair of consecutive readings gives
  * a delta; a delta that spans the period boundary is split pro rata.
  */
 export function operatingHours(unitId: string, p: Period, readings: SmuReading[]): number {
   const rs = readings.filter((r) => r.unitId === unitId).sort((a, b) => ms(a.at) - ms(b.at));
-  let h = 0;
-  for (let i = 1; i < rs.length; i++) {
-    const a = rs[i - 1]!;
-    const b = rs[i]!;
-    const delta = b.hours - a.hours;
-    if (delta <= 0) continue;
-    const span = ms(b.at) - ms(a.at);
-    if (span <= 0) continue;
-    const ov = overlapHours(a.at, b.at, p.from, p.to) * HOUR_MS;
-    h += delta * (ov / span);
+  return operatingHoursOf({ rs, t: rs.map((r) => ms(r.at)) }, p);
+}
+
+// Readings grouped by unit and sorted by time, kept for the life of the readings array (the trend charts call the KPI engine
+// about 90 times over the same readings; grouping, sorting and parsing them for every unit every time dominated the page).
+const readingsByUnit = new WeakMap<SmuReading[], { length: number; byUnit: Map<string, UnitReadings> }>();
+function sortedReadings(readings: SmuReading[]): Map<string, UnitReadings> {
+  const hit = readingsByUnit.get(readings);
+  if (hit && hit.length === readings.length) return hit.byUnit;
+  const groups = new Map<string, SmuReading[]>();
+  for (const r of readings) {
+    const l = groups.get(r.unitId);
+    if (l) l.push(r); else groups.set(r.unitId, [r]);
   }
-  return h;
+  const byUnit = new Map<string, UnitReadings>();
+  for (const [id, l] of groups) {
+    l.sort((a, b) => ms(a.at) - ms(b.at));
+    byUnit.set(id, { rs: l, t: l.map((r) => ms(r.at)) });
+  }
+  readingsByUnit.set(readings, { length: readings.length, byUnit });
+  return byUnit;
 }
 
 // ---------- per-unit and fleet KPIs ----------
@@ -238,6 +273,16 @@ function emptyLocations(): Record<LocationKind, number> {
 }
 const ratio = (a: number, b: number): number | null => (b > 0 ? a / b : null);
 
+// The events do not depend on the period, and the trend charts ask for about 90 periods over the same flags: build them once.
+const eventsCache = new WeakMap<DownFlag[], { rules: unknown; now: string; assets: unknown; length: number; events: DowntimeEvent[] }>();
+function eventsFor(input: KpiInput, unitIds: Set<string>): DowntimeEvent[] {
+  const hit = eventsCache.get(input.flags);
+  if (hit && hit.rules === input.rules && hit.now === input.now && hit.assets === input.assets && hit.length === input.flags.length) return hit.events;
+  const events = buildEvents(input.flags.filter((f) => unitIds.has(f.unitId)), input.rules, input.now);
+  eventsCache.set(input.flags, { rules: input.rules, now: input.now, assets: input.assets, length: input.flags.length, events });
+  return events;
+}
+
 /** KPIs for a set of units over one period. Pass one asset for unit KPIs, a fleet for fleet KPIs. */
 export function computeKpis(input: KpiInput, p: Period): KpiResult {
   const { rules, now } = input;
@@ -254,23 +299,32 @@ export function computeKpis(input: KpiInput, p: Period): KpiResult {
   // utilisation denominator rather than counted as standby.
   let smuCal = 0;
   let smuDown = 0;
-  const lastReading = new Map<string, number>();
-  for (const r of input.smu) if (unitIds.has(r.unitId)) lastReading.set(r.unitId, Math.max(lastReading.get(r.unitId) ?? 0, ms(r.at)));
+  const smuByUnit = sortedReadings(input.smu);
+  const flagsByUnit = new Map<string, DownFlag[]>();
+  for (const f of flags) {
+    const l = flagsByUnit.get(f.unitId);
+    if (l) l.push(f); else flagsByUnit.set(f.unitId, [f]);
+  }
   for (const id of unitIds) {
+    const ur = smuByUnit.get(id) ?? { rs: [], t: [] };
     cal += calendarHours(id, effP, lifecycle);
-    op += operatingHours(id, effP, input.smu);
-    const lr = lastReading.get(id);
+    op += operatingHoursOf(ur, effP);
+    const lr = ur.t.length ? ur.t[ur.t.length - 1] : undefined;
     if (lr === undefined || lr <= ms(effP.from)) continue;
     const cov: Period = { from: effP.from, to: toIso(Math.min(lr, ms(effP.to))) };
     smuCal += calendarHours(id, cov, lifecycle);
-    for (const f of flags) if (f.unitId === id) smuDown += flagDownHours(f, cov, now);
+    for (const f of flagsByUnit.get(id) ?? []) smuDown += flagDownHours(f, cov, now);
   }
   const smuAvail = Math.max(0, smuCal - smuDown);
   let sched = 0;
   let unsched = 0;
   const stages = emptyStages();
   const locs = emptyLocations();
+  const effFrom = ms(effP.from);
+  const effTo = ms(effP.to);
   for (const f of flags) {
+    // A flag that ends before the period starts, or starts after it ends, adds nothing to any of the sums below.
+    if (ms(f.start) >= effTo || (f.end !== null && ms(f.end) <= effFrom)) continue;
     const h = flagDownHours(f, effP, now);
     if (f.type === 'scheduled') sched += h;
     else unsched += h;
@@ -290,7 +344,7 @@ export function computeKpis(input: KpiInput, p: Period): KpiResult {
   }
 
   // Events and failures are counted in the period where the event starts.
-  const events = buildEvents(input.flags.filter((f) => unitIds.has(f.unitId)), rules, now).filter(
+  const events = eventsFor(input, unitIds).filter(
     (e) => ms(e.start) >= ms(p.from) && ms(e.start) < ms(p.to),
   );
   const failures = events.filter((e) => e.isFailure);
