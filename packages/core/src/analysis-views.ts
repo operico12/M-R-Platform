@@ -104,6 +104,9 @@ export function controlSeries(points: TrendPoint[]): ControlSeries {
   return { mean, sd, upper, lower, shifts, enough: true };
 }
 
+// The MTBF and MTTR trend charts read the same windows; compute each window once and let both pick from it.
+const rollingCache = new WeakMap<FilteredAnalysis, { input: unknown; windowDays: number; stepDays: number; pts: Array<{ at: string; mtbf: number | null; mttr: number | null }> }>();
+
 /** KPI per rolling window, one point per step (default 1 day), ending at each step. Fleet = the analysis's units. */
 export function rollingKpi(
   input: KpiInput & { timeZone: string },
@@ -112,8 +115,12 @@ export function rollingKpi(
   windowDays = 8,
   stepDays = 1,
 ): TrendPoint[] {
+  const hit = rollingCache.get(a);
+  if (hit && hit.input === input && hit.windowDays === windowDays && hit.stepDays === stepDays) {
+    return hit.pts.map((p) => ({ at: p.at, value: p[pick] }));
+  }
   const assets = a.assets;
-  const out: TrendPoint[] = [];
+  const pts: Array<{ at: string; mtbf: number | null; mttr: number | null }> = [];
   const end = ms(a.period.to);
   const first = DateTime.fromISO(a.period.from, { zone: input.timeZone }).startOf('day').plus({ days: windowDays });
   let step = stepDays;
@@ -125,9 +132,10 @@ export function rollingKpi(
     const from = t.minus({ days: windowDays }).toUTC().toISO()!;
     const period: Period = { from: ms(from) < ms(a.period.from) ? a.period.from : from, to };
     const k = computeKpis({ ...input, assets }, period);
-    out.push({ at: to, value: pick === 'mtbf' ? k.mtbf : k.mttr });
+    pts.push({ at: to, mtbf: k.mtbf, mttr: k.mttr });
   }
-  return out;
+  rollingCache.set(a, { input, windowDays, stepDays, pts });
+  return pts.map((p) => ({ at: p.at, value: p[pick] }));
 }
 
 // ---------- heatmap: units x systems (KPI-054) ----------

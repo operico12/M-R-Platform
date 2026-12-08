@@ -6,9 +6,18 @@ import type { Iso } from './types.js';
 
 export const HOUR_MS = 3_600_000;
 
+// The same timestamp strings are parsed millions of times by the KPI engine (every rolling window re-reads every flag and
+// reading), so parsed values are remembered. Bounded: cleared when it grows past the limit.
+const parsed = new Map<string, number>();
+const PARSED_LIMIT = 1_000_000;
+
 export function ms(iso: Iso): number {
+  const hit = parsed.get(iso);
+  if (hit !== undefined) return hit;
   const t = Date.parse(iso);
   if (Number.isNaN(t)) throw new Error(`Invalid timestamp: ${iso}`);
+  if (parsed.size >= PARSED_LIMIT) parsed.clear();
+  parsed.set(iso, t);
   return t;
 }
 
