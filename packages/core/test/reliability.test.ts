@@ -54,17 +54,33 @@ describe('KPI-025 and 027 repeat failures and bad actors', () => {
   const history = buildEvents(flags, DEFAULT_FLAG_RULES, now);
 
   it('counts a failure on the same unit and system within the window of the last release', () => {
-    const r = repeatFailures(a, history, 30);
+    const r = repeatFailures(a, history, 30, 'system');
     expect(r.failures).toBe(4);
     expect(r.repeats).toHaveLength(1);
     // 1 Sep 18:00 release to 20 Sep 08:00 = 18.58 days.
     expect(r.repeats[0]!.days).toBeCloseTo(18 + 14 / 24, 6);
     expect(r.share).toBe(0.25);
-    expect(repeatFailures(a, history, 60).repeats).toHaveLength(2);
+    expect(repeatFailures(a, history, 60, 'system').repeats).toHaveLength(2);
+  });
+
+  it('by major component, only a repeat of the same major component counts, and each repeat carries its count', () => {
+    const m = [
+      failure('t1', '2026-09-01 08:00', 2, 'Hydraulics', { majorComponent: 'Hoist circuit' }),
+      failure('t1', '2026-09-10 08:00', 2, 'Hydraulics', { majorComponent: 'Pumps and valves' }), // same system, other major: not a repeat
+      failure('t1', '2026-09-20 08:00', 2, 'Hydraulics', { majorComponent: 'Hoist circuit' }),    // repeat of 1 Sep (17.9 d)
+      failure('t1', '2026-09-25 08:00', 2, 'Hydraulics', { majorComponent: 'Hoist circuit' }),    // repeat of 20 Sep
+      failure('t1', '2026-09-26 08:00', 2, 'Hydraulics'),                                         // no major component: never a repeat
+    ];
+    const hist = buildEvents(m, DEFAULT_FLAG_RULES, now);
+    const an = analyse({ ...input, flags: m }, { ...EMPTY_FILTER, range: { from: '2026-09-15', to: '2026-10-31' } });
+    const r = repeatFailures(an, hist, 30);
+    expect(r.repeats).toHaveLength(2);
+    expect(r.repeats.every((x) => x.major === 'Hoist circuit' && x.count === 2)).toBe(true);
+    expect(repeatFailures(an, hist, 30, 'system').repeats.length).toBeGreaterThan(2);
   });
 
   it('ranks units by down hours with their top system', () => {
-    const r = repeatFailures(a, history, 30);
+    const r = repeatFailures(a, history, 30, 'system');
     const b = badActors(a, r.repeats);
     expect(b.map((x) => [x.unitId, x.hours, x.failures, x.repeats, x.topSystem])).toEqual([['t1', 28, 3, 1, 'Engine'], ['t2', 4, 1, 0, 'Hydraulics']]);
   });

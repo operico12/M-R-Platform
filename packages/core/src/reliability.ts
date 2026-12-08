@@ -59,6 +59,10 @@ export function failuresOnly(a: FilteredAnalysis): FilteredAnalysis {
 // ---------- KPI-025 repeat failures ----------
 
 const eventSystem = (e: DowntimeEvent) => e.system ?? (e.flags[0] ? flagSystem(e.flags[0]) : '');
+const eventMajor = (e: DowntimeEvent) => e.flags[0]?.release?.majorComponent?.trim() ?? '';
+
+/** What makes two failures a repeat: the same major component (level 2, default) or just the same system (secondary). */
+export type RepeatBy = 'major' | 'system';
 
 export interface RepeatFailure {
   event: DowntimeEvent;
@@ -66,14 +70,20 @@ export interface RepeatFailure {
   /** Days from the previous release to this failure. */
   days: number;
   system: string;
+  /** The major component of this failure ('' when not recorded). */
+  major: string;
+  /** Repeats in the analysis period on this unit with the same match (this one included). */
+  count: number;
 }
 
 /**
- * Failures in the analysis that follow a failure on the same unit and system
- * within `days` of its release. `history` is every event (buildEvents over all
- * flags), so a previous failure before the period still counts.
+ * Failures in the analysis that follow a failure on the same unit and the same major component (or, with
+ * `by` = 'system', the same system) within `days` of its release. A failure with no major component never
+ * repeats by major component. `history` is every event (buildEvents over all flags), so a previous failure
+ * before the period still counts. The list is sorted by `count`, most first, then fewest days between.
  */
-export function repeatFailures(a: FilteredAnalysis, history: DowntimeEvent[], days = 30): { repeats: RepeatFailure[]; failures: number; share: number | null } {
+export function repeatFailures(a: FilteredAnalysis, history: DowntimeEvent[], days = 30, by: RepeatBy = 'major'): { repeats: RepeatFailure[]; failures: number; share: number | null } {
+  const key = (e: DowntimeEvent) => (by === 'major' ? (eventMajor(e) ? `${eventSystem(e)}|${eventMajor(e)}` : '') : eventSystem(e));
   const byUnit = new Map<string, DowntimeEvent[]>();
   for (const e of history) {
     if (!e.isFailure) continue;
@@ -82,15 +92,20 @@ export function repeatFailures(a: FilteredAnalysis, history: DowntimeEvent[], da
     byUnit.set(e.unitId, l);
   }
   for (const l of byUnit.values()) l.sort((x, y) => ms(x.start) - ms(y.start));
-  const repeats: RepeatFailure[] = [];
+  const found: Array<Omit<RepeatFailure, 'count'>> = [];
   const failures = a.events.filter((x) => x.event.isFailure);
   for (const { event } of failures) {
-    const sys = eventSystem(event);
-    const prev = (byUnit.get(event.unitId) ?? []).filter((p) => p.id !== event.id && ms(p.start) < ms(event.start) && p.end && eventSystem(p) === sys).at(-1);
+    const k = key(event);
+    if (by === 'major' && !k) continue;
+    const prev = (byUnit.get(event.unitId) ?? []).filter((p) => p.id !== event.id && ms(p.start) < ms(event.start) && p.end && key(p) === k).at(-1);
     if (!prev) continue;
     const gap = (ms(event.start) - ms(prev.end!)) / 864e5;
-    if (gap <= days) repeats.push({ event, previous: prev, days: Math.max(0, gap), system: sys });
+    if (gap <= days) found.push({ event, previous: prev, days: Math.max(0, gap), system: eventSystem(event), major: eventMajor(event) });
   }
+  const counts = new Map<string, number>();
+  for (const r of found) { const c = `${r.event.unitId}|${key(r.event)}`; counts.set(c, (counts.get(c) ?? 0) + 1); }
+  const repeats = found.map((r) => ({ ...r, count: counts.get(`${r.event.unitId}|${key(r.event)}`) ?? 1 }))
+    .sort((x, y) => y.count - x.count || x.days - y.days);
   return { repeats, failures: failures.length, share: failures.length ? repeats.length / failures.length : null };
 }
 

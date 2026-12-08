@@ -358,10 +358,10 @@ export function TopTen({ a }: { a: FilteredAnalysis }) {
         <Leaders title="Top 10 by lowest MTBF (most frequent failures)" items={l.lowestMtbf} fmt={(v) => fmtHours(v)} colour="var(--down)" />
       </div>
       <section className="card">
-        <h4 style={{ margin: '0 0 6px' }}>Top components by repeat failure</h4>
-        <div className="table-wrap"><table><thead><tr><th>Component</th><th className="num">Failure events</th><th className="num">Downtime hrs</th><th>Severity</th></tr></thead>
-          <tbody>{comps.map((c) => <tr key={c.component}><td>{c.component}</td><td className="num">{c.events}</td><td className="num">{Math.round(c.hours)}</td><td><span className="chip" style={{ minHeight: 24, background: SEV[c.severity]![1], color: '#fff' }}>{SEV[c.severity]![0]}</span></td></tr>)}
-            {!comps.length && <tr><td colSpan={4} className="muted">No failures in this slice.</td></tr>}</tbody></table></div>
+        <h4 style={{ margin: '0 0 6px' }}>Top major components by repeat failure</h4>
+        <div className="table-wrap"><table><thead><tr><th>System</th><th>Major component</th><th className="num">Failure events</th><th className="num">Downtime hrs</th><th>Severity</th></tr></thead>
+          <tbody>{comps.map((c) => <tr key={`${c.system}|${c.major}`}><td>{c.system}</td><td>{c.major}</td><td className="num">{c.events}</td><td className="num">{Math.round(c.hours)}</td><td><span className="chip" style={{ minHeight: 24, background: SEV[c.severity]![1], color: '#fff' }}>{SEV[c.severity]![0]}</span></td></tr>)}
+            {!comps.length && <tr><td colSpan={5} className="muted">No failures in this slice.</td></tr>}</tbody></table></div>
         <p className="small muted">Severity: High 3 or more failures, Med 2, Low 1. Availability loss = down h ÷ calendar h of the period. KPI-056.</p>
       </section>
     </div>
