@@ -270,7 +270,13 @@ function Live() {
   const [who, setWho] = useState<{ uid: string; signedIn?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  // One load at a time: the sign-in events (initial session, signed in, token refresh) arrive close together and each used to start a full load.
+  const busy = useRef(false);
+  const [slow, setSlow] = useState(false);
+  const load = useCallback(async (user = false) => {
+    if (busy.current && !user) return;
+    busy.current = true;
+    setSlow(false);
     try {
       const { data } = await remote!.auth.getSession();
       if (!data.session) { loadedFor.current = null; return setSt({ step: 'signed_out' }); }
@@ -294,13 +300,22 @@ function Live() {
       setSt((prev) => ({ step: 'ready', data: loaded, n: prev.step === 'ready' ? prev.n + 1 : 0 }));
     } catch (e) {
       setSt({ step: 'error', message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      busy.current = false;
     }
   }, []);
+
+  // A slow load says so instead of looking stuck.
+  useEffect(() => {
+    if (st.step !== 'loading') { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(t);
+  }, [st.step]);
 
   useEffect(() => {
     void load();
     const { data } = remote!.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user.id !== loadedFor.current)) void load();
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user.id !== loadedFor.current)) void load(event === 'SIGNED_OUT');
     });
     return () => data.subscription.unsubscribe();
   }, [load]);
@@ -314,8 +329,8 @@ function Live() {
 
   if (st.step === 'ready') {
     return (
-      <AppProvider key={st.n} live={st.data} onReload={() => void load()} onSignOut={signOut} sites={sites.map(toChoice)} siteId={site?.site_id}
-        onSwitchSite={(id) => { wanted.current = id; void load(); }} onSitesChanged={(_next, to) => { if (to) wanted.current = to; void load(); }}>
+      <AppProvider key={st.n} live={st.data} onReload={() => void load(true)} onSignOut={signOut} sites={sites.map(toChoice)} siteId={site?.site_id}
+        onSwitchSite={(id) => { wanted.current = id; void load(true); }} onSitesChanged={(_next, to) => { if (to) wanted.current = to; void load(true); }}>
         <Shell />
       </AppProvider>
     );
@@ -325,12 +340,13 @@ function Live() {
       <div className="card" style={{ maxWidth: 420, margin: '10vh auto', padding: 24 }}>
         <h1 style={{ fontSize: 22, marginTop: 0 }}>M&amp;R Platform</h1>
         {st.step === 'checking' || st.step === 'loading' ? <p className="muted">{st.step === 'loading' ? `Loading ${site?.site_name ?? 'your site'}…` : 'Checking sign-in…'}</p> : null}
+        {slow && st.step === 'loading' && <p className="small muted">This is taking longer than usual. The database may be busy; if it stays here, wait a minute and press Try again after the error appears, or reload the page.</p>}
         {st.step === 'signed_out' && notice && <p className="small" role="status">{notice}</p>}
         {st.step === 'signed_out' && <SignIn />}
         {st.step === 'no_access' && (
           <>
             <p>You are signed in as <strong>{st.email}</strong>, but you do not have access to a site yet.</p>
-            <RequestAccess onApproved={() => void load()} />
+            <RequestAccess onApproved={() => void load(true)} />
             <p className="small muted">Or ask your site Admin to invite this email address in Console, Users.</p>
             <button className="btn" onClick={signOut}>Sign out</button>
           </>
@@ -346,7 +362,7 @@ function Live() {
             <p>{st.siteName} asks Admins to use two-step sign-in. Set up an authenticator app to act as Admin, or continue as a Viewer for now.</p>
             <MfaSetup onDone={() => void remote!.auth.refreshSession().then(() => load())} />
             <div className="row" style={{ gap: 8, marginTop: 8 }}>
-              <button className="btn" onClick={() => { viewerOk.current = true; void load(); }}>Continue as Viewer</button>
+              <button className="btn" onClick={() => { viewerOk.current = true; void load(true); }}>Continue as Viewer</button>
               <button className="btn" onClick={signOut}>Sign out</button>
             </div>
           </>
@@ -354,7 +370,7 @@ function Live() {
         {st.step === 'error' && (
           <>
             <p className="errors" role="alert">Could not load the site: {st.message}</p>
-            <button className="btn" onClick={() => void load()}>Try again</button> <button className="btn" onClick={signOut}>Sign out</button>
+            <button className="btn" onClick={() => void load(true)}>Try again</button> <button className="btn" onClick={signOut}>Sign out</button>
           </>
         )}
       </div>

@@ -111,7 +111,9 @@ function Coding({ a }: { a: FilteredAnalysis }) {
   const app = useApp();
   const tz = app.ds.site.timeZone;
   const q = useMemo(() => codingQuality(a, app.ds.calendar), [a]);
-  const [check, setCheck] = useState<CodingCheck | null>(null);
+  const [check, setCheckState] = useState<CodingCheck | null>(null);
+  const [gapShown, setGapShown] = useState(10);
+  const setCheck = (c: CodingCheck | null) => { setCheckState(c); setGapShown(10); };
   const unit = (id: string) => app.ds.assets.find((x) => x.id === id)?.unitNumber ?? id;
   const rows = q.rows.filter((r) => (check ? r.issues.includes(check) : r.issues.length));
   return (
@@ -138,7 +140,7 @@ function Coding({ a }: { a: FilteredAnalysis }) {
         <table className="small">
           <thead><tr><th>Unit</th><th>Released</th><th>System</th><th>Component</th><th>Failure mode</th><th>Cause</th><th>Gaps</th></tr></thead>
           <tbody>
-            {rows.slice(0, 100).map(({ flag: f, issues }) => (
+            {rows.slice(0, gapShown).map(({ flag: f, issues }) => (
               <tr key={f.id}>
                 <td><a href={`#/unit/${f.unitId}`}>{unit(f.unitId)}</a></td>
                 <td>{siteTime(f.end ?? f.start, tz, true)}</td>
@@ -152,7 +154,7 @@ function Coding({ a }: { a: FilteredAnalysis }) {
           </tbody>
         </table>
       </div>
-      {rows.length > 100 && <p className="small muted">Showing 100 of {rows.length}.</p>}
+      {rows.length > gapShown && <button type="button" className="btn" onClick={() => setGapShown((n) => n + 10)}>Show 10 more (showing {gapShown} of {rows.length})</button>}
     </>
   );
 }

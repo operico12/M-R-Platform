@@ -14,7 +14,7 @@ insert into shop_lines (id, tenant_id, site_id, shop_id, number, line_type, capa
   ('20000000-0000-0000-0000-0000000000b3', '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-0000000000a0', 3, 'tyre', 1);
 insert into field_locations (tenant_id, site_id, name, kind) values ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'Pit 1', 'pit');
 insert into assets (id, tenant_id, site_id, unit_number)
-  select ('20000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'HT' || (100 + i) from generate_series(1, 12) i;
+  select ('20000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, '20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'HT' || (100 + i) from generate_series(1, 40) i;
 insert into asset_attributes (tenant_id, site_id, asset_id, model, lifecycle, effective_from)
   select tenant_id, site_id, id, '793F', 'active', now() - interval '400 days' from assets where site_id = '20000000-0000-0000-0000-000000000002';
 
@@ -43,7 +43,7 @@ do $$ declare n int; begin
   if (select last_tick from demo_sim_state where site_id = '20000000-0000-0000-0000-000000000002') < now() - interval '20 minutes' then raise exception 'last tick not kept'; end if;
 end $$;
 
--- 7 to 10 unscheduled downs a day: no full day goes over 10, and the days average close to the range; every system and component the
+-- 7 to 10 unscheduled downs a day: no full day goes over 10, and the days average close to the range on a 40-unit fleet; every system and component the
 -- simulator uses has a major component in the structure.
 do $$ declare mx int; av numeric; begin
   select max(c), avg(c) into mx, av from (
@@ -52,7 +52,7 @@ do $$ declare mx int; av numeric; begin
       and starts_at < date_trunc('day', now() at time zone 'America/Vancouver') at time zone 'America/Vancouver'
     group by (starts_at at time zone 'America/Vancouver')::date) d;
   if mx > 10 then raise exception 'a day had % downs, the most is 10', mx; end if;
-  if av < 6 then raise exception 'the days average % downs, expected 7 to 10', av; end if;
+  if av < 6 then raise exception 'the days average % downs, expected close to 7 to 10', av; end if;
   if exists (select 1 from demo_systems() s, unnest(s.components) c where not exists (select 1 from demo_structure() d where d.system = s.name and c = any(d.components))) then
     raise exception 'a simulator component has no major component';
   end if;

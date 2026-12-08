@@ -91,4 +91,6 @@ union all
 select 44, '20261208000001_major_components.sql', to_regclass('public.major_components') is not null, 'table major_components'
 union all
 select 45, '20261209000001_demo_new_systems.sql', exists(select 1 from information_schema.columns where table_name = 'demo_sim_state' and column_name = 'downs_max'), 'demo_sim_state.downs_max'
+union all
+select 46, '20261209000002_demo_analyze.sql', pg_get_functiondef('public.demo_tick(uuid, interval)'::regprocedure) like '%analyze down_flags%', 'demo_tick analyses after a big run'
 order by 1;
