@@ -106,3 +106,52 @@ export function retireMajor(ctx: ConsoleContext, list: MajorComponent[], id: str
   const after: MajorComponent = { ...m, retiredAt: ctx.now, retiredReason: reason.trim() };
   return { ok: true, records: list.map((x) => (x.id === id ? after : x)), audit: [entry(ctx, 'retire_major_component', id, m, after, reason.trim())], warnings: [] };
 }
+
+/**
+ * Load a whole structure (system → major component names) in one step: adds what is missing (matching names are
+ * left alone) and, with `replace`, retires the current major components that are not in the new structure, with a reason.
+ * Nothing is deleted. Each added or retired record gets its own audit entry.
+ */
+export function importMajors(ctx: ConsoleContext, list: MajorComponent[], siteId: string, structure: Record<string, string[]>, replace = false): ConsoleResult<MajorComponent> {
+  if (!can(ctx.actor, 'edit_codes')) return refuse(WHO);
+  const e: string[] = [];
+  for (const [system, names] of Object.entries(structure)) {
+    if (!system.trim() || system.trim().length > MAJOR_LIMITS.systemMax) e.push(`System "${system}" must be 1 to ${MAJOR_LIMITS.systemMax} characters.`);
+    for (const n of names) if (!n.trim() || n.trim().length > MAJOR_LIMITS.nameMax) e.push(`Major component "${n}" must be 1 to ${MAJOR_LIMITS.nameMax} characters.`);
+  }
+  if (e.length) return refuse(...e);
+  const audit: AuditEntry[] = [];
+  let n = 0;
+  const wanted = (m: MajorComponent) => (structure[m.system] ?? []).some((x) => same(x, m.name));
+  const records = list.map((m) => {
+    if (replace && !m.retiredAt && !wanted(m)) {
+      const after: MajorComponent = { ...m, retiredAt: ctx.now, retiredReason: 'Replaced by the mobile equipment list' };
+      audit.push(entry(ctx, 'retire_major_component', m.id, m, after, after.retiredReason));
+      return after;
+    }
+    return m;
+  });
+  for (const [system, names] of Object.entries(structure)) {
+    let order = Math.max(0, ...records.filter((m) => !m.retiredAt && m.system === system).map((m) => m.order));
+    for (const name of names) {
+      if (records.some((m) => !m.retiredAt && same(m.system, system) && same(m.name, name))) continue;
+      const m: MajorComponent = { id: ctx.newId(), siteId, system: system.trim(), name: name.trim(), order: ++order };
+      records.push(m); audit.push(entry(ctx, 'add_major_component', m.id, null, m)); n++;
+    }
+  }
+  const retired = audit.length - n;
+  return { ok: true, records, audit, warnings: [`${n} major component${n === 1 ? '' : 's'} added${retired ? `, ${retired} retired` : ''}.`] };
+}
+
+/** Generic failure modes offered for a system that has no starter list of its own. */
+export const GENERIC_MODES = ['Leak', 'Worn', 'Cracked', 'Overheating', 'Electrical fault', 'Blocked', 'Seized', 'Noise'];
+
+/**
+ * The systems a failure can be coded to. With a structure set up by the Admin, those systems (components and modes
+ * come from the starter list when the system has one, else the usual modes and typed components); with none, the starter list.
+ */
+export function systemCodes(list: MajorComponent[], starter: Record<string, { components: string[]; modes: string[] }>): Record<string, { components: string[]; modes: string[] }> {
+  const names = systemsWithMajors(list);
+  if (!names.length) return starter;
+  return Object.fromEntries(names.map((s) => [s, starter[s] ? { components: starter[s]!.components, modes: starter[s]!.modes } : { components: [], modes: GENERIC_MODES }]));
+}

@@ -37,7 +37,7 @@ import {
   type Role,
   type SiteUser,
   type TargetKpi,
-  addMajor, renameMajor, retireMajor, SYSTEMS, type MajorComponent,
+  addMajor, renameMajor, retireMajor, importMajors, addSystemCodes, MOBILE_EQUIPMENT_STRUCTURE, SYSTEMS, type MajorComponent,
 } from '@mr/core';
 import { useState, type ReactNode } from 'react';
 import { siteTime } from '../format';
@@ -408,11 +408,21 @@ function ComponentStructure() {
   const [newSystem, setNewSystem] = useState('');
   const used = new Map<string, number>();
   for (const f of app.flags) { const k = `${f.release?.system ?? f.system ?? ''}|${f.release?.majorComponent ?? ''}`; used.set(k, (used.get(k) ?? 0) + 1); }
-  const systems = [...new Set([...Object.keys(SYSTEMS), ...app.ds.majorComponents.map((m) => m.system), ...app.flags.map((f) => f.release?.system ?? f.system ?? '').filter(Boolean)])].sort();
+  const systems = [...new Set([...(app.ds.majorComponents.length ? [] : Object.keys(SYSTEMS)), ...app.ds.majorComponents.map((m) => m.system), ...app.flags.map((f) => f.release?.system ?? f.system ?? '').filter(Boolean)])].sort();
   const done = (r: { ok: boolean; errors?: string[]; warnings?: string[] }) => { if (r.ok) { setErr(null); setWarn(r.warnings ?? []); } else setErr(r.errors ?? []); return r.ok; };
   const add = (system: string) => {
     const name = drafts[system] ?? '';
     if (done(app.runMajors((x, l) => addMajor(x, l, app.ds.site.id, system, name)))) setDrafts({ ...drafts, [system]: '' });
+  };
+  const loadList = (replace: boolean) => {
+    const n = Object.values(MOBILE_EQUIPMENT_STRUCTURE).reduce((t, v) => t + v.length, 0);
+    const msg = `Load the mobile equipment list: ${Object.keys(MOBILE_EQUIPMENT_STRUCTURE).length} systems and ${n} major components.`
+      + (replace ? ' The current major components and system reason codes that are not on this list will be retired (not deleted; old failures keep them).' : ' Anything already there stays.');
+    if (!window.confirm(msg)) return;
+    const r = app.runMajors((x, l) => importMajors(x, l, app.ds.site.id, MOBILE_EQUIPMENT_STRUCTURE, replace));
+    if (!done(r)) return;
+    const c = app.runConsole('codes', (x) => addSystemCodes(x, app.codes, Object.keys(MOBILE_EQUIPMENT_STRUCTURE), replace));
+    if (!c.ok) setErr(c.errors ?? []);
   };
   const rename = (m: MajorComponent) => {
     const name = window.prompt(`New name for ${m.name}`, m.name); if (!name) return;
@@ -435,6 +445,12 @@ function ComponentStructure() {
           <div className="row" style={{ gap: 8 }}>
             <input aria-label="New system" placeholder="Add a system" value={newSystem} onChange={(e) => setNewSystem(e.target.value)} />
             <button className="btn" disabled={!newSystem.trim()} onClick={() => { const s = newSystem.trim(); setDrafts({ ...drafts, [s]: drafts[s] ?? '' }); setNewSystem(''); }}>Add system</button>
+          </div>
+        )}
+        {allowed && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn" onClick={() => loadList(false)}>Load the mobile equipment list (add)</button>
+            <button className="btn" onClick={() => loadList(true)}>Load it and retire the rest</button>
           </div>
         )}
       </section>

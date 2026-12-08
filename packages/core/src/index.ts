@@ -51,3 +51,4 @@ export * from './analysis-views.js';
 export * from './board-extras.js';
 export * from './places.js';
 export * from './component-structure.js';
+export * from './component-catalog.js';

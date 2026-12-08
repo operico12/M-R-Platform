@@ -362,6 +362,33 @@ export function retireCode(ctx: ConsoleContext, codes: ReasonCode[], id: string,
   return { ok: true, records: codes.map((c) => (c.id === id ? after : c)), audit: [entry(ctx, 'code', 'retire_code', id, before, after, reason.trim())], warnings: [] };
 }
 
+/**
+ * Make sure each system has an active unscheduled reason code (the failure form lists systems from these codes).
+ * Missing ones are added; with `replace`, the other active unscheduled codes are retired. Nothing is deleted.
+ */
+export function addSystemCodes(ctx: ConsoleContext, codes: ReasonCode[], systems: string[], replace = false): ConsoleResult<ReasonCode> {
+  if (!can(ctx.actor, 'edit_codes')) return refuse('Your role cannot edit codes.');
+  const audit: AuditEntry[] = [];
+  const has = (c: ReasonCode, s: string) => c.appliesTo === 'unscheduled' && c.label.trim().toLowerCase() === s.trim().toLowerCase();
+  const records = codes.map((c) => {
+    if (replace && !c.retiredAt && c.appliesTo === 'unscheduled' && !systems.some((s) => has(c, s))) {
+      const after: ReasonCode = { ...c, retiredAt: ctx.now, retiredReason: 'Replaced by the mobile equipment list' };
+      audit.push(entry(ctx, 'code', 'retire_code', c.id, c, after, after.retiredReason));
+      return after;
+    }
+    return c;
+  });
+  for (const s of systems) {
+    if (records.some((c) => !c.retiredAt && has(c, s))) continue;
+    const base = s.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 14) || 'SYSTEM';
+    let code = base; let i = 1;
+    while (records.some((c) => c.code === code)) code = `${base.slice(0, 14 - String(i).length)}${i++}`;
+    const c: ReasonCode = { id: ctx.newId(), code, label: s.trim(), appliesTo: 'unscheduled' };
+    records.push(c); audit.push(entry(ctx, 'code', 'add_code', c.id, null, c));
+  }
+  return { ok: true, records, audit, warnings: [] };
+}
+
 export function activeCodes(codes: ReasonCode[], type: FlagType): ReasonCode[] {
   return codes.filter((c) => !c.retiredAt && c.appliesTo === type);
 }

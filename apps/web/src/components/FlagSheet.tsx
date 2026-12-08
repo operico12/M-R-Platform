@@ -5,7 +5,7 @@ import { MajorPick } from './MajorPick';
 import {
   LOCATION_LABELS,
   STAGE_LABELS,
-  SYSTEMS,
+  SYSTEMS, systemCodes,
   activeCodes,
   can,
   canPropose,
@@ -343,7 +343,7 @@ function FlagDownForm({ asset, onDone }: { asset: Asset; onDone: () => void }) {
         </div>
       </div>
       {!propose && type === 'unscheduled' && reason && (() => {
-        const def = (plant ? PLANT_SYSTEMS : SYSTEMS)[reason];
+        const def = (plant ? PLANT_SYSTEMS : systemCodes(app.ds.majorComponents, SYSTEMS))[reason];
         return !more ? (
           <button type="button" className="linklike small" onClick={() => setMore(true)}>+ Add failure mode or component (optional)</button>
         ) : (
@@ -626,14 +626,14 @@ function SwitchPanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFl
   const app = useApp();
   const running = openWaits(asset.id, app.waits);
   const plant = asset.assetClass === 'fixed_plant';
-  const systems = Object.keys(plant ? PLANT_SYSTEMS : SYSTEMS);
+  const systems = Object.keys(plant ? PLANT_SYSTEMS : systemCodes(app.ds.majorComponents, SYSTEMS));
   const [reason, setReason] = useState('');
   const [to, setTo] = useState<'scheduled' | 'unscheduled'>(flag.type === 'scheduled' ? 'unscheduled' : 'scheduled');
   const [newSystem, setNewSystem] = useState('');
   const [plannedReason, setPlannedReason] = useState('');
   const plannedCodes = activeCodes(app.codes, 'scheduled').map((c) => c.label);
   const known = flag.release ?? {};
-  const codes: Record<string, unknown> = plant ? PLANT_SYSTEMS : SYSTEMS;
+  const codes: Record<string, unknown> = plant ? PLANT_SYSTEMS : systemCodes(app.ds.majorComponents, SYSTEMS);
   const [d, setD] = useState<ReleaseDetails>({ ...known, system: known.system ?? (flag.system && codes[flag.system] ? flag.system : undefined), failureModes: known.failureModes ?? [], workOrder: known.workOrder ?? flag.workOrders[0], pmOrWorkOrder: known.pmOrWorkOrder ?? flag.workOrders[0] });
   const missing = releaseChecklist(flag, d);
   const [ending, setEnding] = useState<string[]>(() => running.map((w) => w.id));
@@ -764,8 +764,9 @@ function ReasonPanel({ label, hint, onGo }: { label: string; hint: string; onGo:
 
 /** The repair details of a stop: shared by Release and by Switch type, which closes the work being left (Ope, 3 Dec 2026). */
 function ReleaseFields({ asset, flag, d, setD }: { asset: Asset; flag: DownFlag; d: ReleaseDetails; setD: (d: ReleaseDetails) => void }) {
+  const app = useApp();
   const plant = asset.assetClass === 'fixed_plant';
-  const codes: Record<string, { components: string[]; modes: string[] }> = plant ? PLANT_SYSTEMS : SYSTEMS;
+  const codes: Record<string, { components: string[]; modes: string[] }> = plant ? PLANT_SYSTEMS : systemCodes(app.ds.majorComponents, SYSTEMS);
   const def = d.system ? codes[d.system] : undefined;
   const u = flag.type === 'unscheduled';
   return (
@@ -818,7 +819,7 @@ function ReleaseFields({ asset, flag, d, setD }: { asset: Asset; flag: DownFlag;
 function ReleasePanel({ asset, flag, setR, onDone }: { asset: Asset; flag: DownFlag; setR: (r: CommandResult) => void; onDone: () => void }) {
   const app = useApp();
   const plant = asset.assetClass === 'fixed_plant';
-  const codes: Record<string, { components: string[]; modes: string[] }> = plant ? PLANT_SYSTEMS : SYSTEMS;
+  const codes: Record<string, { components: string[]; modes: string[] }> = plant ? PLANT_SYSTEMS : systemCodes(app.ds.majorComponents, SYSTEMS);
   const known = flag.release ?? {};
   const s0 = known.system ?? flag.system;
   const sys = s0 && codes[s0] ? s0 : '';
