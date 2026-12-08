@@ -101,3 +101,9 @@ Migration 45 (`20261209000001_demo_new_systems.sql`) moves the live demo simulat
 - **Varying hours down.** About half of the repair stages are quick (x0.4 of the system's mean), 30% usual, 14% long (x3) and 6% severe (x8); PM lengths vary from 70% to 150% of plan. Down hours run from under an hour to several days.
 - **A year of history, kept up to date.** `select demo_clear_events();` then `select demo_backfill(365);` rebuilds a year; the migration schedules `demo_tick` every minute with pg_cron (when the extension is on), which finishes the catch-up in the background and then keeps the demo moving. Change it to every 5 minutes afterwards if you like. The app loads 365 days for a synthetic site (`DEMO_SINCE_DAYS`).
 - **Fix.** `demo_touch` counted the pool of new places by cells instead of rows, so a year of history ran past the end of the list and failed to insert a place with no name.
+
+### Statistics after a big run, and a slow first load (8 Dec 2026)
+
+After the rebuild of a year of history the main site load timed out (38 s). Measured on a local 60-unit copy: the main load for 365 days took 2.1 s while the planner's statistics were stale and 0.75 s after `ANALYZE`; it returns about 11.9 MB for a year (4.9 MB for 150 days). Migration 46 makes `demo_tick` run `ANALYZE` on the event tables after a run of 300 or more steps, and once when it is applied. While the catch-up runs (25 seconds of every minute) the database is busy, so the first loads can be slow until it is caught up; then change the job to every 5 minutes.
+
+The sign-in screen now runs one load at a time (the sign-in events used to start a full load each, so every request went out twice), says so after 12 seconds, and shows the error with Try again if the load fails. The Coding quality list of flags with gaps shows 10 rows and "Show 10 more".
