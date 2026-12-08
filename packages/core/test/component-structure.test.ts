@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STRUCTURE, SYSTEMS, addMajor, defaultMajorComponents, defaultMajorFor, majorNames, renameMajor, retireMajor } from '../src/index.js';
+import { DEFAULT_STRUCTURE, MOBILE_EQUIPMENT_STRUCTURE, SYSTEMS, addMajor, addSystemCodes, defaultReasonCodes, importMajors, systemCodes, GENERIC_MODES, defaultMajorComponents, defaultMajorFor, majorNames, renameMajor, retireMajor } from '../src/index.js';
 import type { ConsoleContext } from '../src/console.js';
 
 let n = 0;
@@ -42,5 +42,58 @@ describe('component structure', () => {
       expect(rt.audit[0]?.entity).toBe('major_component');
     }
     expect(retireMajor(ctx(), base, id, '').ok).toBe(false);
+  });
+});
+
+describe('mobile equipment list', () => {
+  const total = Object.values(MOBILE_EQUIPMENT_STRUCTURE).reduce((t, v) => t + v.length, 0);
+
+  it('has 21 systems and 161 major components, none repeated under a system', () => {
+    expect(Object.keys(MOBILE_EQUIPMENT_STRUCTURE)).toHaveLength(21);
+    expect(total).toBe(161);
+    for (const v of Object.values(MOBILE_EQUIPMENT_STRUCTURE)) expect(new Set(v.map((x) => x.toLowerCase())).size).toBe(v.length);
+  });
+
+  it('adds what is missing, leaves matching names alone, and is repeatable', () => {
+    const r = importMajors(ctx(), [], 's1', MOBILE_EQUIPMENT_STRUCTURE);
+    expect(r.ok && r.records.length).toBe(total);
+    if (!r.ok) return;
+    expect(r.audit).toHaveLength(total);
+    expect(majorNames(r.records, 'Engine')[0]).toBe('Cylinder block and liners');
+    const again = importMajors(ctx(), r.records, 's1', MOBILE_EQUIPMENT_STRUCTURE);
+    expect(again.ok && again.audit.length).toBe(0);
+  });
+
+  it('with replace retires the old ones with a reason and keeps them', () => {
+    const r = importMajors(ctx(), base, 's1', MOBILE_EQUIPMENT_STRUCTURE, true);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.records).toHaveLength(base.length + total);
+    const old = r.records.filter((m) => base.some((b) => b.id === m.id));
+    expect(old.every((m) => m.retiredAt && m.retiredReason)).toBe(true);
+    expect(majorNames(r.records, 'Transmission')).toEqual([]);
+    expect(importMajors(ctx('viewer'), base, 's1', MOBILE_EQUIPMENT_STRUCTURE).ok).toBe(false);
+  });
+
+  it('offers the structure systems for failure coding, with generic modes where there is no starter list', () => {
+    const r = importMajors(ctx(), [], 's1', MOBILE_EQUIPMENT_STRUCTURE);
+    if (!r.ok) throw new Error('import');
+    const sc = systemCodes(r.records, SYSTEMS);
+    expect(Object.keys(sc)).toHaveLength(21);
+    expect(sc['Cooling system']!.modes).toEqual(GENERIC_MODES);
+    expect(systemCodes([], SYSTEMS)).toBe(SYSTEMS);
+  });
+
+  it('gives each system an unscheduled reason code with a unique short code, and with replace retires the rest', () => {
+    const r = addSystemCodes(ctx(), defaultReasonCodes(), Object.keys(MOBILE_EQUIPMENT_STRUCTURE), true);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const active = r.records.filter((c) => !c.retiredAt && c.appliesTo === 'unscheduled');
+    expect(active.map((c) => c.label).sort()).toEqual(Object.keys(MOBILE_EQUIPMENT_STRUCTURE).sort());
+    expect(new Set(r.records.map((c) => c.code)).size).toBe(r.records.length);
+    expect(r.records.every((c) => /^[A-Z0-9_]{1,16}$/.test(c.code))).toBe(true);
+    expect(r.records.filter((c) => c.appliesTo === 'scheduled' && c.retiredAt)).toHaveLength(0);
+    const again = addSystemCodes(ctx(), r.records, Object.keys(MOBILE_EQUIPMENT_STRUCTURE), true);
+    expect(again.ok && again.audit.length).toBe(0);
   });
 });
