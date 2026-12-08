@@ -43,6 +43,24 @@ do $$ declare n int; begin
   if (select last_tick from demo_sim_state where site_id = '20000000-0000-0000-0000-000000000002') < now() - interval '20 minutes' then raise exception 'last tick not kept'; end if;
 end $$;
 
+-- 7 to 10 unscheduled downs a day: no full day goes over 10, and the days average close to the range; every system and component the
+-- simulator uses has a major component in the structure.
+do $$ declare mx int; av numeric; begin
+  select max(c), avg(c) into mx, av from (
+    select count(*) c from down_flags where site_id = '20000000-0000-0000-0000-000000000002' and flag_type = 'unscheduled'
+      and starts_at >= date_trunc('day', now() at time zone 'America/Vancouver') at time zone 'America/Vancouver' - interval '7 days'
+      and starts_at < date_trunc('day', now() at time zone 'America/Vancouver') at time zone 'America/Vancouver'
+    group by (starts_at at time zone 'America/Vancouver')::date) d;
+  if mx > 10 then raise exception 'a day had % downs, the most is 10', mx; end if;
+  if av < 6 then raise exception 'the days average % downs, expected 7 to 10', av; end if;
+  if exists (select 1 from demo_systems() s, unnest(s.components) c where not exists (select 1 from demo_structure() d where d.system = s.name and c = any(d.components))) then
+    raise exception 'a simulator component has no major component';
+  end if;
+  if exists (select 1 from down_flags where site_id = '20000000-0000-0000-0000-000000000002' and flag_type = 'unscheduled' and state = 'released' and component is not null and major_component is null) then
+    raise exception 'a released failure has no major component';
+  end if;
+end $$;
+
 -- Bays and places: each change works when forced (a long step makes each chance certain), and never breaks the rules.
 select demo_touch('20000000-0000-0000-0000-000000000002', now(), interval '100000 hours') from generate_series(1, 3);
 do $$ begin
@@ -71,7 +89,7 @@ end $$;
 -- Major components: seeded once on a synthetic site, every released failure with a component gets one, refused elsewhere.
 do $$ declare n int; begin
   n := demo_major_components('20000000-0000-0000-0000-000000000002');
-  if n <> 22 then raise exception 'demo_major_components made %, expected 22', n; end if;
+  if n <> (select count(*) from demo_structure()) then raise exception 'demo_major_components made %, expected %', n, (select count(*) from demo_structure()); end if;
   if demo_major_components('20000000-0000-0000-0000-000000000002') <> 0 then raise exception 'seeded twice'; end if;
   if exists (select 1 from down_flags where site_id = '20000000-0000-0000-0000-000000000002' and component is not null and major_component is null) then
     raise exception 'a failure with a component has no major component';

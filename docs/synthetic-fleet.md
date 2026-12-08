@@ -91,3 +91,13 @@ but is large and does not move.
 areas, circuits and redundancy groups (16 nodes) and 23 pieces of fixed plant placed by functional location.
 It adds structure and equipment only, with no history, so run signals, delays and shutdowns start empty and the
 admin can add to them. It runs once per site, refuses a site that is not synthetic, and is not callable by app users.
+
+## The demo on the mobile equipment systems, a year of history, 7 to 10 downs a day (Ope, 8 Dec 2026)
+
+Migration 45 (`20261209000001_demo_new_systems.sql`) moves the live demo simulator onto the mobile equipment list (docs/component-structure.md):
+
+- **Systems and major components.** `demo_structure()` lists the 15 systems the demo fails on, their major components (names exactly as in the list) and the components usually seen under each; `demo_systems()` gives each system its share, mean repair hours and modes. Every failure gets its system, component, mode and major component.
+- **7 to 10 unscheduled downs a day.** Each day (site time) gets a random number between `demo_sim_state.downs_min` (7) and `downs_max` (10). The fleet spreads the day's remaining downs over the remaining steps, by each model's failure weight, and the last step of the day makes up any that are missing, so every full day lands in the range whatever the fleet size. `update demo_sim_state set downs_min = 5, downs_max = 8;` changes it. PMs (scheduled flags) still fall due by model interval (about one per unit every 2 to 3 weeks), so scheduled flags come on top.
+- **Varying hours down.** About half of the repair stages are quick (x0.4 of the system's mean), 30% usual, 14% long (x3) and 6% severe (x8); PM lengths vary from 70% to 150% of plan. Down hours run from under an hour to several days.
+- **A year of history, kept up to date.** `select demo_clear_events();` then `select demo_backfill(365);` rebuilds a year; the migration schedules `demo_tick` every minute with pg_cron (when the extension is on), which finishes the catch-up in the background and then keeps the demo moving. Change it to every 5 minutes afterwards if you like. The app loads 365 days for a synthetic site (`DEMO_SINCE_DAYS`).
+- **Fix.** `demo_touch` counted the pool of new places by cells instead of rows, so a year of history ran past the end of the list and failed to insert a place with no name.

@@ -208,8 +208,8 @@ async function rpcRetry(fn: string, args: Record<string, unknown>) {
   return r.error?.code === '57014' ? remote!.rpc(fn, args) : r;
 }
 
-/** A synthetic demo site only has about four months of history, so its main load asks for 150 days, not 400 (a lighter, faster load). */
-export const DEMO_SINCE_DAYS = 150;
+/** A synthetic demo site has a year of history, so its main load asks for 365 days. */
+export const DEMO_SINCE_DAYS = 365;
 
 export async function loadSite(siteId: string, demo = false): Promise<Loaded> {
   const since = new Date(Date.now() - 730 * 864e5).toISOString();
