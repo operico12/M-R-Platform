@@ -307,6 +307,13 @@ export function AppProvider({ children, live, onReload, onSignOut, sites = DEMO_
   sites?: SiteChoice[]; siteId?: string; onSwitchSite?: (id: string) => void; onSitesChanged?: (sites: SiteChoice[], switchTo?: string) => void;
 }) {
   const [ds, setDs] = useState<Dataset>(() => live?.ds ?? demoFleet(sites.find((x) => x.id === chosenSite) ?? sites[0] ?? DEMO_SITES[0]!));
+  // Parts history, oil analysis and RCM arrive after the first screen (a lighter first load).
+  useEffect(() => {
+    if (!live) return;
+    let on = true;
+    void live.later.then((patch) => { if (on) setDs((d) => ({ ...d, ...patch })); });
+    return () => { on = false; };
+  }, [live]);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [importRuns, setImportRuns] = useState<ImportRun[]>([]);
   const [targetList, setTargetList] = useState<Target[]>(() => live?.targets ?? []);
